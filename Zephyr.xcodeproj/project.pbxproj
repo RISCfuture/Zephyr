@@ -2420,7 +2420,7 @@
 			repositoryURL = "https://github.com/groue/GRDB.swift";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 7.11.1;
+				minimumVersion = 7.12.1;
 			};
 		};
 		01EFF4173038914C0082969B /* XCRemoteSwiftPackageReference "Semaphore" */ = {
@@ -2452,7 +2452,7 @@
 			repositoryURL = "https://github.com/RISCfuture/XCUITestKit";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.2.1;
+				minimumVersion = 1.4.0;
 			};
 		};
 		01EFFC0130390000008297A1 /* XCRemoteSwiftPackageReference "XCUIPromoKit" */ = {
@@ -2468,7 +2468,7 @@
 			repositoryURL = "https://github.com/getsentry/sentry-cocoa";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 9.32.0;
+				minimumVersion = 9.36.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
