@@ -4,7 +4,7 @@ Release notes for Zephyr. The version headings are what
 `Scripts/release-notes.sh` reads, and what the Release workflow attaches to a
 GitHub release — so a heading is `## <version>`, matching the tag exactly.
 
-## Unreleased
+## 2.0.2
 
 ### Added
 
@@ -17,6 +17,51 @@ GitHub release — so a heading is `## <version>`, matching the tag exactly.
   program’s sandbox. It now says what went wrong and how to fix it.
 - The menu bar no longer freezes when the disk is slow to save the summary
   the widget shows.
+
+## 2.0.2 de-DE
+
+### Neu
+
+- Zephyr ist jetzt auf Deutsch, Französisch und Spanisch verfügbar.
+
+### Behoben
+
+- Der Befehl `zephyr` beendet sich nicht mehr kommentarlos, wenn macOS ihm den
+  Zugriff auf die gemeinsamen Daten von Zephyr verwehrt, etwa in der Sandbox
+  eines anderen Programms. Er sagt jetzt, was schiefgelaufen ist und wie es
+  sich beheben lässt.
+- Die Menüleiste friert nicht mehr ein, wenn die Festplatte die Übersicht für
+  das Widget nur langsam speichert.
+
+## 2.0.2 fr-FR
+
+### Nouveautés
+
+- Zephyr est désormais disponible en allemand, en français et en espagnol.
+
+### Corrections
+
+- La commande `zephyr` ne se ferme plus sans explication lorsque macOS lui
+  refuse l’accès aux données partagées de Zephyr, par exemple dans le bac à
+  sable d’un autre programme. Elle indique désormais ce qui s’est passé et
+  comment y remédier.
+- La barre des menus ne se fige plus lorsque le disque tarde à enregistrer le
+  résumé affiché par le widget.
+
+## 2.0.2 es-ES
+
+### Novedades
+
+- Zephyr ya está disponible en alemán, francés y español.
+
+### Correcciones
+
+- El comando `zephyr` ya no se cierra sin dar explicaciones cuando macOS le
+  impide acceder a los datos compartidos de Zephyr, por ejemplo, dentro del
+  entorno aislado de otro programa. Ahora indica qué ha fallado y cómo
+  solucionarlo.
+- La barra de menús ya no se bloquea cuando el disco tarda en guardar el
+  resumen que muestra el widget.
 
 ## 2.0.1
 
