@@ -309,6 +309,7 @@ final class AppModel {
   private let manager: AccountManager
   private let watcher: DomainWatcher
   private let notifications = NotificationManager()
+  private let widgetSnapshots = WidgetSnapshotPublisher()
 
   /// Whether this model runs on canned data — UI tests and previews — and so
   /// never reaches for the keychain, the domains, or the network.
@@ -890,7 +891,7 @@ extension AppModel {
     }
   }
 
-  /// Writes the widget's snapshot to the shared container and reloads its timeline.
+  /// Publishes the widget's snapshot of every account; see ``WidgetSnapshotPublisher``.
   private func publishWidgetSnapshot() {
     let summaries = accounts.map { account in
       let status = accountStatuses[account.accountID]
@@ -906,9 +907,7 @@ extension AppModel {
         accountFailure: status?.accountFailure?.title
       )
     }
-    let snapshot = SyncStatusSnapshot(accounts: summaries, isPaused: isSyncPaused)
-    try? snapshot.write()
-    WidgetCenter.shared.reloadTimelines(ofKind: SyncStatusSnapshot.widgetKind)
+    widgetSnapshots.publish(SyncStatusSnapshot(accounts: summaries, isPaused: isSyncPaused))
   }
 
   /**

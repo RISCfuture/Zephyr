@@ -15,6 +15,8 @@ GitHub release — so a heading is `## <version>`, matching the tag exactly.
 - The `zephyr` command no longer quits without a word when it runs somewhere
   macOS won’t let it reach Zephyr’s shared data, such as inside another
   program’s sandbox. It now says what went wrong and how to fix it.
+- The menu bar no longer freezes when the disk is slow to save the summary
+  the widget shows.
 
 ## 2.0.1
 
