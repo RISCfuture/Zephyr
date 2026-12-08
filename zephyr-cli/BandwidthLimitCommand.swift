@@ -24,13 +24,13 @@ struct BandwidthLimitCommand: AsyncParsableCommand {
     label: String
   ) async {
     await CLI.run {
-      var settings = BandwidthSettings.load()
+      var settings = BandwidthSettings.load(from: try CLI.environment())
       guard let limitMBps else {
         print("\(label): \(describe(settings[keyPath: direction]))")
         return
       }
       settings[keyPath: direction] = try rateBps(limitMBps)
-      try settings.save()
+      try settings.save(to: CLI.environment())
       print("\(label): \(describe(settings[keyPath: direction]))")
       print("The new limit takes effect immediately, transfers already running included.")
     }
@@ -105,14 +105,14 @@ struct BandwidthLimitCommand: AsyncParsableCommand {
 
     func run() async {
       await CLI.run {
-        var settings = BandwidthSettings.load()
+        var settings = BandwidthSettings.load(from: try CLI.environment())
         guard limit != nil || keepIndexing != nil else {
           BandwidthLimitCommand.report(settings)
           return
         }
         if let limit { settings.meteredLimitBps = try BandwidthLimitCommand.rateBps(limit) }
         if let keepIndexing { settings.syncsOnExpensiveNetworks = keepIndexing }
-        try settings.save()
+        try settings.save(to: CLI.environment())
         BandwidthLimitCommand.report(settings)
         print("The new setting takes effect immediately, transfers already running included.")
       }

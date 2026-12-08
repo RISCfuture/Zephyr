@@ -10,6 +10,12 @@ GitHub release — so a heading is `## <version>`, matching the tag exactly.
 
 - Zephyr is now available in German, French and Spanish.
 
+### Fixed
+
+- The `zephyr` command no longer quits without a word when it runs somewhere
+  macOS won’t let it reach Zephyr’s shared data, such as inside another
+  program’s sandbox. It now says what went wrong and how to fix it.
+
 ## 2.0.1
 
 ### Fixed

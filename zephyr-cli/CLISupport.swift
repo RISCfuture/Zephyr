@@ -22,9 +22,24 @@ enum CLI {
       infoString("CFBundleVersion").map { "\(marketing) (\($0))" } ?? marketing
     } ?? "unknown"
 
+  /**
+   The shared state every command reads: the app group container the app and
+   the File Provider extension keep it in.
+
+   - Throws: ``CLIFailure/sharedContainerUnavailable`` when macOS gives this
+     process no container, which is what running inside another program's
+     sandbox does.
+   */
+  static func environment() throws -> ZephyrEnvironment {
+    guard let shared = ZephyrEnvironment.shared else {
+      throw CLIFailure.sharedContainerUnavailable
+    }
+    return shared
+  }
+
   /// The account manager for the CLI's own token store (the login keychain).
-  static func accountManager() -> AccountManager {
-    AccountManager(tokenStore: LoginKeychainTokenStore())
+  static func accountManager() throws -> AccountManager {
+    AccountManager(environment: try environment(), tokenStore: LoginKeychainTokenStore())
   }
 
   /**
@@ -37,7 +52,7 @@ enum CLI {
    holds keeps the tool from picking one it would then fail to authenticate.
    */
   static func session(account: String?) async throws -> AccountSession {
-    let manager = accountManager()
+    let manager = try accountManager()
     if let account {
       return try await manager.session(for: try AccountIdentifier(validating: account))
     }
@@ -293,8 +308,8 @@ extension CLI {
     of folder: DropboxPath,
     ofAccount account: AccountIdentifier
   ) async -> [IndexEntryRecord] {
-    let url = ZephyrEnvironment.standard.indexURL(for: account)
-    guard FileManager.default.fileExists(atPath: url.path),
+    guard let url = try? environment().indexURL(for: account),
+      FileManager.default.fileExists(atPath: url.path),
       let index = try? SyncIndexStore(url: url, mode: .readOnly),
       let children = try? await index.children(of: folder.normalized)
     else { return [] }
@@ -347,12 +362,20 @@ extension CLI {
 /// Failures that belong to the command line itself rather than to syncing.
 enum CLIFailure: LocalizedError {
   case applicationNotInstalled
+  case sharedContainerUnavailable
 
-  var errorDescription: String? { "Couldn’t open the Zephyr app." }
+  var errorDescription: String? {
+    switch self {
+      case .applicationNotInstalled: "Couldn’t open the Zephyr app."
+      case .sharedContainerUnavailable: "Couldn’t reach Zephyr’s shared data."
+    }
+  }
 
   var failureReason: String? {
     switch self {
       case .applicationNotInstalled: "This Mac has no copy of Zephyr.app registered."
+      case .sharedContainerUnavailable:
+        "macOS gave “zephyr” no access to the app group container it shares with Zephyr.app."
     }
   }
 
@@ -360,6 +383,11 @@ enum CLIFailure: LocalizedError {
     switch self {
       case .applicationNotInstalled:
         "Move Zephyr.app to your Applications folder and open it once."
+      case .sharedContainerUnavailable:
+        """
+        If “zephyr” is running inside another program’s sandbox, run it from an ordinary shell \
+        instead, or let that sandbox look up com.apple.containermanagerd.
+        """
     }
   }
 }

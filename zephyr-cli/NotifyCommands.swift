@@ -38,13 +38,13 @@ struct NotifyCommand: AsyncParsableCommand {
 
     func run() async {
       await CLI.run {
-        var settings = NotificationSettings.load()
+        var settings = NotificationSettings.load(from: try CLI.environment())
         guard let level else {
           print(settings.level.name)
           return
         }
         settings.level = level
-        try settings.save()
+        try settings.save(to: CLI.environment())
         print("Notifying for: \(level.name).")
       }
     }
@@ -72,13 +72,13 @@ struct NotifyCommand: AsyncParsableCommand {
 
     func run() async {
       await CLI.run {
-        var settings = NotificationSettings.load()
+        var settings = NotificationSettings.load(from: try CLI.environment())
         if cancel {
           guard duration == nil else {
             throw ValidationError("Pass a duration or --cancel, not both.")
           }
           settings.cancelSnooze()
-          try settings.save()
+          try settings.save(to: CLI.environment())
           print("Notifications resumed.")
           return
         }
@@ -87,7 +87,7 @@ struct NotifyCommand: AsyncParsableCommand {
           return
         }
         settings.snooze(for: duration.duration)
-        try settings.save()
+        try settings.save(to: CLI.environment())
         print(Self.deadline(settings.snoozedUntil))
       }
     }

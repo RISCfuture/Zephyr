@@ -23,8 +23,11 @@ public struct ZephyrEnvironment: Sendable {
    The environment rooted in the shared app-group container, or `nil` when this
    process has no such container.
 
-   That happens only in a build signed without entitlements — an unsigned local
-   build, or a job that turned code signing off. Anything that cannot carry on
+   That happens in a build signed without entitlements — an unsigned local
+   build, or a job that turned code signing off — and in a properly signed
+   process that cannot reach `containermanagerd`, such as `zephyr` run inside
+   another program's sandbox. A process that can report the failure itself, as
+   the command-line tool can, checks this; anything that cannot carry on
    without shared state uses ``standard``, which stops the process instead of
    answering `nil`.
    */

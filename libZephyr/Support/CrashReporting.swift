@@ -73,8 +73,8 @@ public enum CrashReporting {
    deleting the container forgets it. Nothing about it derives from the Dropbox
    account, the Apple Account, or any hardware serial number.
 
-   `nil` when this process has no app group container, which means a build
-   signed without entitlements — one that never reports anyway.
+   `nil` when this process has no app group container; see
+   ``ZephyrEnvironment/shared``.
    */
   private static var installationIdentifier: String? {
     guard let environment = ZephyrEnvironment.shared else { return nil }

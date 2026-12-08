@@ -19,7 +19,7 @@ struct AuthCommand: AsyncParsableCommand {
 
     func run() async {
       await CLI.run {
-        let manager = CLI.accountManager()
+        let manager = try CLI.accountManager()
         let accounts = try await manager.linkedAccounts()
         let authenticatable = Set(try await manager.authenticatableAccounts())
         let orphans = try await manager.orphanedTokenAccounts()
@@ -115,7 +115,7 @@ struct AuthCommand: AsyncParsableCommand {
             """
           )
         }
-        let flow = await CLI.accountManager().beginLink()
+        let flow = try await CLI.accountManager().beginLink()
         print("To authorize Zephyr, open this URL and approve access:")
         print("")
         print("  \(flow.authorizationURL.absoluteString)")
