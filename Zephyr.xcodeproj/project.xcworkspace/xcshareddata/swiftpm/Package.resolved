@@ -87,8 +87,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/RISCfuture/XCUIPromoKit",
       "state" : {
-        "revision" : "0d28f772f9bb10da8e97ef50e8445c6d40533a88",
-        "version" : "2.0.0"
+        "revision" : "b811683fbe797c7b2de7916b3096ad192a88892f",
+        "version" : "3.0.0"
       }
     },
     {

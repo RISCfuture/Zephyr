@@ -2460,7 +2460,7 @@
 			repositoryURL = "https://github.com/RISCfuture/XCUIPromoKit";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2.0.0;
+				minimumVersion = 3.0.0;
 			};
 		};
 		0AC0000000000000000000C3 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
