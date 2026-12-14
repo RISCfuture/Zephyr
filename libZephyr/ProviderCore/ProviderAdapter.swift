@@ -87,6 +87,15 @@ public actor ProviderAdapter {
     entry.contentHash.map { Data($0.rawValue.utf8) } ?? Data()
   }
 
+  /// Whether a folder above the entry is kept downloaded, which keeps the
+  /// entry downloaded too even though it carries no mark of its own.
+  private static func isKeptByAncestor(
+    _ entry: IndexEntryRecord,
+    among keptPaths: [NormalizedDropboxPath]
+  ) -> Bool {
+    keptPaths.contains { $0.contains(entry.pathNormalized) }
+  }
+
   // MARK: Items
 
   /// The item for a File Provider identifier.
@@ -139,7 +148,7 @@ public actor ProviderAdapter {
         ProviderItem(
           record: child,
           parentIdentifier: container,
-          keptByAncestor: kept.contains { $0.contains(child.pathNormalized) }
+          keptByAncestor: Self.isKeptByAncestor(child, among: kept)
         )
       }
       // A short read is the last of the children.
@@ -199,13 +208,14 @@ public actor ProviderAdapter {
       try await bringIndexCurrentIfIncomplete()
     }
     let selection = workingSetSelection
+    let kept = try await store.keptDownloadedPaths()
     var watermark = token.map(Int64.init)
     while items.count < limit, scanned < Self.workingSetScanBudget {
       let rows = try await store.entries(afterRowID: watermark, limit: UInt(limit))
       scanned += rows.count
       watermark = rows.last?.rowID ?? watermark
       for (_, entry) in rows where selection.includes(entry) {
-        items.append(try await providerItem(for: entry))
+        items.append(try await providerItem(for: entry, keptPaths: kept))
       }
       // A short read is the end of the index.
       guard rows.count == limit else { return ItemPage(items: items, nextToken: nil) }
@@ -329,13 +339,14 @@ public actor ProviderAdapter {
     serverHasMore: Bool
   ) async throws -> ChangeBatch {
     var updated: [ProviderItem] = []
+    let kept = try await store.keptDownloadedPaths()
     for id in recorded.updatedIDs {
       // A recorded update whose row is gone was removed by a later
       // generation; that generation's replay reports the removal.
       guard let entry = try await store.entry(forID: id) else { continue }
       // An unresolvable parent means the page is internally
       // inconsistent; a later change or re-enumeration delivers it.
-      if let item = try await resolvableProviderItem(for: entry) {
+      if let item = try await resolvableProviderItem(for: entry, keptPaths: kept) {
         updated.append(item)
       }
     }
@@ -460,28 +471,34 @@ public actor ProviderAdapter {
   // MARK: Item resolution
 
   func providerItem(for entry: IndexEntryRecord) async throws -> ProviderItem {
+    try await providerItem(for: entry, keptPaths: store.keptDownloadedPaths())
+  }
+
+  /// The item, judged against kept folders the caller read once for a whole
+  /// page of items.
+  func providerItem(
+    for entry: IndexEntryRecord,
+    keptPaths: [NormalizedDropboxPath]
+  ) async throws -> ProviderItem {
     ProviderItem(
       record: entry,
       parentIdentifier: try await parentIdentifier(of: entry) ?? .rootContainer,
-      keptByAncestor: try await isKeptByAncestor(entry)
+      keptByAncestor: Self.isKeptByAncestor(entry, among: keptPaths)
     )
   }
 
   /// The item, or `nil` when its parent is missing from the index — callers
   /// reporting changes skip such items rather than misparent them at root.
-  func resolvableProviderItem(for entry: IndexEntryRecord) async throws -> ProviderItem? {
+  func resolvableProviderItem(
+    for entry: IndexEntryRecord,
+    keptPaths: [NormalizedDropboxPath]
+  ) async throws -> ProviderItem? {
     guard let parent = try await parentIdentifier(of: entry) else { return nil }
     return ProviderItem(
       record: entry,
       parentIdentifier: parent,
-      keptByAncestor: try await isKeptByAncestor(entry)
+      keptByAncestor: Self.isKeptByAncestor(entry, among: keptPaths)
     )
-  }
-
-  /// Whether a folder above the entry is kept downloaded, which keeps the
-  /// entry downloaded too even though it carries no mark of its own.
-  private func isKeptByAncestor(_ entry: IndexEntryRecord) async throws -> Bool {
-    try await store.keptDownloadedPaths().contains { $0.contains(entry.pathNormalized) }
   }
 
   private func parentIdentifier(

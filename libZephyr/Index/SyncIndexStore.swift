@@ -1088,6 +1088,17 @@ extension SyncIndexStore {
         table.add(column: "keep_downloaded", .boolean).notNull().defaults(to: false)
       }
     }
+    migrator.registerMigration("v4") { db in
+      // Reporting items to the system asks which folders are kept, so that
+      // query has to read the few pinned rows rather than scan the account,
+      // which at a million items costs about 77 ms a time.
+      try db.create(
+        index: "items_on_keep_downloaded",
+        on: IndexEntryRecord.databaseTableName,
+        columns: ["path_normalized"],
+        condition: Column("keep_downloaded") == true
+      )
+    }
     return migrator
   }
 }

@@ -1597,11 +1597,9 @@ struct ProviderAdapterTests {
       advancingCursorTo: try cursor("c1")
     )
     try await store.markInitialIndexComplete()
-    _ = try await store.setKeepDownloadedState(
-      true,
-      forID: try DropboxFileIdentifier(validating: "id:box001")
-    )
     let (_, adapter) = await makeAdapter(store: store, scratchDirectory: directory)
+    let anchor = try await adapter.currentAnchor()
+    _ = try await adapter.keepDownloaded(NSFileProviderItemIdentifier("id:box001"))
 
     let child = try await adapter.item(for: NSFileProviderItemIdentifier("id:boxa01"))
     let folder = try await adapter.item(for: NSFileProviderItemIdentifier("id:box001"))
@@ -1617,6 +1615,15 @@ struct ProviderAdapterTests {
     // The policy stays the item's own business: the system resolves
     // `.inherited` from the folder rather than the index restating it.
     #expect(child.contentPolicy == .inherited)
+    // The change feed and the working set report the child the same way.
+    let changed = try await adapter.changes(from: .through(anchor)).updated
+    let workingSet = try await adapter.domainItems(after: nil).items
+    for reported in [changed, workingSet] {
+      let reportedChild = try #require(
+        reported.first { $0.itemIdentifier == NSFileProviderItemIdentifier("id:boxa01") }
+      )
+      #expect(reportedChild.userInfo?["keepDownloaded"] as? Bool == true)
+    }
   }
 
   // MARK: Fixtures

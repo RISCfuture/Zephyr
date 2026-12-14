@@ -4,6 +4,13 @@ Release notes for Zephyr. The version headings are what
 `Scripts/release-notes.sh` reads, and what the Release workflow attaches to a
 GitHub release — so a heading is `## <version>`, matching the tag exactly.
 
+## Unreleased
+
+### Fixed
+
+- In a very large Dropbox, changes now reach Finder in seconds rather than
+  minutes, and so does keeping a folder downloaded.
+
 ## 2.0.2
 
 ### Added
