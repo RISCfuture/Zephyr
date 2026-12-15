@@ -23,8 +23,8 @@
 #
 # xcresulttool names exported files by UUID and records the name the test asked for only in
 # manifest.json, mangled to "<slug>_<index>_<UUID>.png". The slug is recovered from that suffix,
-# which is why the tests are required to name attachments as bare [a-z0-9-]+ slugs: a dot in the
-# name is re-read as an extension and the recovery would silently mis-file the image.
+# which is why the tests are required to name attachments "<slug>.png" with a bare [a-z0-9-]+ slug:
+# a dot in the slug is re-read as an extension and the recovery would silently mis-file the image.
 #
 # Owns both output directories outright — each is emptied first, so a screenshot the suite stopped
 # taking leaves no stale file behind. That ownership is why a bundle carrying no named attachments is

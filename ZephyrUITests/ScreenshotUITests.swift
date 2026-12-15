@@ -1,20 +1,23 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /**
  Captures the images the marketing site and the help book ship, so they are a
  build product of the app they show rather than hand-made pictures that rot.
 
- Not part of an ordinary test run: `fastlane site_screenshots` names this class
+ Not part of an ordinary test run: `fastlane site_screenshots` names this suite
  with `-only-testing:`, and CI skips it. The precondition below is the defence that
  survives an edit to either — a machine whose display, accent colour, or
- accessibility settings would change what is drawn skips the whole class rather
+ accessibility settings would change what is drawn skips the whole suite rather
  than quietly publishing ten different images.
 
  Every shot is taken twice, once per appearance, because the site adapts to
  both and a light-only image is the one element on a dark page that doesn't.
  */
-final class ScreenshotUITests: XCTestCase {
+@MainActor
+struct ScreenshotUITests {
   /// How many pages first-run setup walks through, which the animation is made
   /// of. Asserted rather than assumed: a page that stopped being reached would
   /// otherwise just shorten the animation, and nothing would say so.
@@ -41,18 +44,19 @@ final class ScreenshotUITests: XCTestCase {
     ("widget-unlinked", nil)
   ]
 
-  override func setUpWithError() throws {
-    continueAfterFailure = false
-    try XCTSkipUnless(
-      ScreenshotPreconditions.machineCanCapture,
-      "Screenshots need a capture-ready Mac: \(ScreenshotPreconditions.unmetRequirement)."
-    )
+  init() throws {
+    if !ScreenshotPreconditions.machineCanCapture {
+      try Test.cancel(
+        "Screenshots need a capture-ready Mac: \(ScreenshotPreconditions.unmetRequirement)."
+      )
+    }
   }
 
-  @MainActor
-  func testCapturesLightAppearance() { captureEverything(in: .light) }
-  @MainActor
-  func testCapturesDarkAppearance() { captureEverything(in: .dark) }
+  @Test
+  func capturesLightAppearance() async throws { try await captureEverything(in: .light) }
+
+  @Test
+  func capturesDarkAppearance() async throws { try await captureEverything(in: .dark) }
 
   /**
    Every shot, in as few launches as each one allows.
@@ -74,24 +78,23 @@ final class ScreenshotUITests: XCTestCase {
    their way out. The published panel is what a listing and a page lead with,
    and the sample accounts' sync errors have a capture of their own.
    */
-  @MainActor
-  private func captureEverything(in appearance: Zephyr.Appearance) {
-    let accounts = MainScreen.launch(
+  private func captureEverything(in appearance: Zephyr.Appearance) async throws {
+    let accounts = await MainScreen.launch(
       sampleAccounts: true,
       appearance: appearance,
       windowSizes: CapturedWindows.sizes,
       panelState: "sending"
     )
-    captureAccounts(accounts, in: appearance)
-    accounts.close()
+    try await captureAccounts(accounts, in: appearance)
+    await accounts.close()
 
-    let panel = accounts.openMenuBarPanel()
-    captureMenuBarPanel(panel, in: appearance)
-    captureSettings(from: panel, in: appearance)
+    let panel = await accounts.openMenuBarPanel()
+    try await captureMenuBarPanel(panel, in: appearance)
+    try await captureSettings(from: panel, in: appearance)
 
-    captureSyncIssues(in: appearance)
-    captureSetup(in: appearance)
-    captureDesignSubjects(in: appearance)
+    try await captureSyncIssues(in: appearance)
+    try await captureSetup(in: appearance)
+    try await captureDesignSubjects(in: appearance)
   }
 
   /**
@@ -102,32 +105,34 @@ final class ScreenshotUITests: XCTestCase {
    does — a capture that takes in a window's shadow needs that window to be the
    only one on screen.
    */
-  @MainActor
-  private func captureDesignSubjects(in appearance: Zephyr.Appearance) {
+  private func captureDesignSubjects(in appearance: Zephyr.Appearance) async throws {
     for subject in Self.designSubjects {
-      let gallery = DesignScreen.launch(
+      let gallery = await DesignScreen.launch(
         subject.slug,
         appearance: appearance,
         readyIdentifier: subject.readyIdentifier
       )
       parkPointer(beside: gallery.window)
-      capture(slug(subject.slug, in: appearance), around: gallery.window)
+      try await capture(slug(subject.slug, in: appearance), around: gallery.window)
     }
   }
 
   /// The accounts window: what Zephyr is syncing, per account.
-  @MainActor
-  private func captureAccounts(_ accounts: MainScreen, in appearance: Zephyr.Appearance) {
+  private func captureAccounts(_ accounts: MainScreen, in appearance: Zephyr.Appearance)
+    async throws
+  {
     parkPointer(beside: accounts.window)
-    capture(slug("accounts", in: appearance), around: accounts.window)
+    try await capture(slug("accounts", in: appearance), around: accounts.window)
   }
 
   /// The sync-issues window, in a launch that presents it on its own.
-  @MainActor
-  private func captureSyncIssues(in appearance: Zephyr.Appearance) {
-    let issues = SyncIssuesScreen.launch(appearance: appearance, windowSizes: CapturedWindows.sizes)
+  private func captureSyncIssues(in appearance: Zephyr.Appearance) async throws {
+    let issues = await SyncIssuesScreen.launch(
+      appearance: appearance,
+      windowSizes: CapturedWindows.sizes
+    )
     parkPointer(beside: issues.window)
-    capture(slug("sync-issues", in: appearance), around: issues.window)
+    try await capture(slug("sync-issues", in: appearance), around: issues.window)
   }
 
   /**
@@ -142,13 +147,14 @@ final class ScreenshotUITests: XCTestCase {
    what Zephyr lets you decide; a help page explaining one control wants that
    control legible instead.
    */
-  @MainActor
-  private func captureSettings(from panel: MenuBarPanelScreen, in appearance: Zephyr.Appearance) {
-    let settings = panel.openSettings()
+  private func captureSettings(from panel: MenuBarPanelScreen, in appearance: Zephyr.Appearance)
+    async throws
+  {
+    let settings = await panel.openSettings()
     parkPointer(beside: settings.window)
-    capture(slug("settings", in: appearance), around: settings.window)
-    captureBandwidthSettings(settings, in: appearance)
-    settings.close()
+    try await capture(slug("settings", in: appearance), around: settings.window)
+    try await captureBandwidthSettings(settings, in: appearance)
+    await settings.close()
   }
 
   /**
@@ -163,14 +169,13 @@ final class ScreenshotUITests: XCTestCase {
    Nothing is scrolled or clicked to reach it. The band is measured off the
    headings around it, and the window opens tall enough to draw them both.
    */
-  @MainActor
   private func captureBandwidthSettings(
     _ settings: SettingsScreen,
     in appearance: Zephyr.Appearance
-  ) {
-    captureScreenRegion(
+  ) async throws {
+    try await captureScreenRegion(
       slug("settings-bandwidth", in: appearance),
-      within: settings.bandwidthSection
+      within: try await settings.bandwidthSection
     )
   }
 
@@ -183,15 +188,14 @@ final class ScreenshotUITests: XCTestCase {
    macOS for notification permission, and register the login item, and a
    capture run may do none of those to the Mac it runs on.
    */
-  @MainActor
-  private func captureSetup(in appearance: Zephyr.Appearance) {
-    let setup = SetupScreen.launch(appearance: appearance)
+  private func captureSetup(in appearance: Zephyr.Appearance) async throws {
+    let setup = await SetupScreen.launch(appearance: appearance)
     var lastPage: Data?
     var pages = 0
     while true {
       pages += 1
       parkPointer(beside: setup.window)
-      lastPage = capture(
+      lastPage = try await capture(
         "\(slug("setup", in: appearance))-\(pages)",
         around: setup.window,
         changedFrom: lastPage
@@ -199,11 +203,12 @@ final class ScreenshotUITests: XCTestCase {
       guard setup.hasNextPage else { break }
       setup.showNextPage()
     }
-    XCTAssertEqual(
-      pages,
-      Self.setupPageCount,
-      "Setup walked \(pages) pages. The animation is every page there is, so a page gained or "
-        + "lost is a change to make deliberately."
+    try #require(
+      pages == Self.setupPageCount,
+      """
+      Setup walked \(pages) pages. The animation is every page there is, so a page gained or lost \
+      is a change to make deliberately.
+      """
     )
   }
 
@@ -222,10 +227,11 @@ final class ScreenshotUITests: XCTestCase {
    further on a light backdrop than on a dark one — and the two appearances have
    to be published at one size.
    */
-  @MainActor
-  private func captureMenuBarPanel(_ panel: MenuBarPanelScreen, in appearance: Zephyr.Appearance) {
+  private func captureMenuBarPanel(_ panel: MenuBarPanelScreen, in appearance: Zephyr.Appearance)
+    async throws
+  {
     parkPointer(beside: panel.statusItem)
-    captureScreenContent(
+    try await captureScreenContent(
       slug("menu-bar-panel", in: appearance),
       within: panel.searchArea,
       framedTo: MenuBarPanelScreen.publishedSize
@@ -235,7 +241,6 @@ final class ScreenshotUITests: XCTestCase {
   /// The name a capture is filed under: the light one is the slug itself, and
   /// the dark one is that slug with a suffix, which is the pairing the site's
   /// `<picture>` sources are written against.
-  @MainActor
   private func slug(_ name: String, in appearance: Zephyr.Appearance) -> String {
     switch appearance {
       case .light: name

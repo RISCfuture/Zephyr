@@ -733,7 +733,7 @@ upload-session threshold, revision listing and restore, shared links, and the de
 manager — and needs the app to host it, so it runs from the `Zephyr (MAS)` scheme rather
 than from `libZephyr`.
 
-`ZephyrUITests` covers the app's flows and is built on
+`ZephyrUITests` covers the app's flows with Swift Testing and XCUIAutomation, built on
 [XCUITestKit](https://github.com/RISCfuture/XCUITestKit).
 
 CI runs four jobs. `unit` runs `libZephyrTests` against the host-less `libZephyr`

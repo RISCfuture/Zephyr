@@ -745,10 +745,10 @@ platform :mac do
 
     # A skip is the failure mode this lane exists to catch, and it is the one xcodebuild reports as
     # success. Display scale, accent colour, and the four accessibility settings that no per-process
-    # override can reach are asserted inside the suite as XCTSkipUnless, so a machine that cannot
-    # take a faithful capture yields a green run with nothing attached to it. Left unchecked the lane
-    # would sail past that and hand the export script an empty bundle, which owns both image
-    # directories.
+    # override can reach are checked in the suite's initializer, which cancels every test on a Mac
+    # that cannot take a faithful capture, so such a Mac yields a green run with nothing attached to
+    # it. Left unchecked the lane would sail past that and hand the export script an empty bundle,
+    # which owns both image directories.
     summary = JSON.parse(sh("xcrun", "xcresulttool", "get", "test-results", "summary",
                             "--path", result_bundle, "--compact", log: false))
     unless summary["result"] == "Passed" && summary["skippedTests"].to_i.zero?

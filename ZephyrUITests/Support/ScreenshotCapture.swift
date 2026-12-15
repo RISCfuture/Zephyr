@@ -1,368 +1,361 @@
 import AppKit
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
-/**
+/*
  Turning what is on screen into a published image.
 
  `xcodebuild` forwards no shell environment into the runner, so a test can't be
  told where to write: every capture goes into the result bundle as an
  attachment, and `Scripts/export-screenshots.sh` recovers it from there by name.
  */
+
+/// How long to leave between the two captures a stability check compares.
+private let stabilityInterval: TimeInterval = 0.25
+
+/// How many comparisons to make before calling the screen unsettled.
+private let stabilityLimit = 20
+
+/// How long to give the screen to stop changing, which is every comparison
+/// the limit allows for.
+private let settleTimeout: TimeInterval = stabilityInterval * TimeInterval(stabilityLimit)
+
+/// How long to leave between the samples a wait for the screen to settle compares.
+private let settleSampleInterval: TimeInterval = 1
+
+/// How far past its own frame a window's shadow reaches. Generous on purpose:
+/// whatever of it the shadow does not fill is the flat fill the page is
+/// painted in, and the margin is published whole either way — see
+/// ``capture(_:around:changedFrom:)``.
+private let windowShadowMargin: CGFloat = 64
+
+/// A capture that cannot be taken, which ends the test that asked for it.
+private struct CaptureFailure: Error, CustomStringConvertible {
+  let description: String
+
+  init(_ description: String) { self.description = description }
+}
+
+/**
+ Attaches `window` and the shadow around it, under `slug`.
+
+ Taken off the screen and cropped to the window's frame *grown* by a margin,
+ rather than off the window itself. `XCUIElement.screenshot()` crops to the
+ frame exactly, and a macOS window's shadow lies outside its frame — so that
+ route yields a picture that stops at a hard edge, with the shadow surviving
+ only as a dark wedge in each rounded corner. On a page whose background the
+ captures are staged to match, a hard edge is the one thing that reads as a
+ pasted-on rectangle.
+
+ The margin is kept whole rather than trimmed back to where the shadow fades
+ out. Trimming would make the size a function of how far the shadow reads,
+ and that differs by appearance — a dark window's shadow disappears into a
+ dark backdrop some thirty points sooner than a light one's does, so the same
+ window would be published at two sizes. What the margin holds beyond the
+ shadow is the flat fill the page is painted in, which costs a few bytes and
+ shows as nothing.
+
+ `window` has to be the only one on screen: the margin would otherwise take
+ in whatever else lies within it.
+ */
 @MainActor
-extension XCTestCase {
-  /// How long to leave between the two captures a stability check compares.
-  private static let stabilityInterval: TimeInterval = 0.25
+@discardableResult
+func capture(
+  _ slug: String,
+  around window: XCUIElement,
+  changedFrom previous: Data? = nil
+) async throws -> Data {
+  let margin = windowShadowMargin
+  return try await captureScreen(
+    slug,
+    within: window.frame.insetBy(dx: -margin, dy: -margin),
+    framing: .region,
+    changedFrom: previous
+  )
+}
 
-  /// How many comparisons to make before calling the screen unsettled.
-  private static let stabilityLimit = 20
+/**
+ Attaches `region` exactly as it is drawn, under `slug`.
 
-  /// How long to give the screen to stop changing, which is every comparison
-  /// the limit allows for.
-  private static var settleTimeout: TimeInterval {
-    stabilityInterval * TimeInterval(stabilityLimit)
+ For a detail of a window rather than a window: a section of the settings
+ form is a heading, some rows, and a footer, and a `Form`'s `Section` is not
+ one element in the accessibility tree that the four of them could be framed
+ on. The caller measures the band it wants off the elements that *are* in the
+ tree and hands it over already fixed, so the size published is the size
+ asked for — the same in both appearances, since nothing about a form's
+ layout follows the appearance it is drawn in.
+
+ No margin is added, and none is wanted: what surrounds a band cut out of a
+ window is the rest of that window rather than the backdrop, so there is no
+ shadow to leave room for.
+ */
+@MainActor
+func captureScreenRegion(_ slug: String, within region: CGRect) async throws {
+  try await captureScreen(slug, within: region, framing: .region, changedFrom: nil)
+}
+
+/**
+ Attaches the subject inside `region` in a frame of `publishedSize`, under
+ `slug`.
+
+ For the menu-bar panel, which is the one surface with no element to frame:
+ SwiftUI puts a `MenuBarExtra`'s window into no accessibility tree at all —
+ not the window, not one control inside it — so there is nothing for
+ ``capture(_:around:changedFrom:)`` to be given, and the caller has to say
+ roughly where to look instead. Whatever inside `region` is not the staged
+ backdrop is what the frame is laid over, so the region only has to be
+ generous.
+
+ The frame's size is stated by the caller rather than taken from the subject,
+ and that is what makes this slug publishable at all. Every consumer writes
+ one width and one height per slug and swaps the dark file in behind a
+ `<picture>` source, so the two appearances have to come out at one size — and
+ a frame cut back to where the subject stops being distinguishable from the
+ backdrop does not: a dark panel's shadow disappears into a dark backdrop some
+ ten points sooner than a light one's does. That is the same measurement
+ ``capture(_:around:changedFrom:)`` keeps its whole margin rather than trim,
+ for the same reason. So the search finds the panel wherever macOS drew it,
+ and a frame of a fixed size is laid over what it found; what that frame holds
+ beyond the shadow is the flat fill the page is painted in, which costs a few
+ bytes and shows as nothing.
+
+ `publishedSize` has to hold the subject and its shadow together, which is
+ asserted rather than trusted: a frame the panel overflowed would publish it
+ with an edge cut off, and nothing else would say so.
+ */
+@MainActor
+func captureScreenContent(
+  _ slug: String,
+  within region: CGRect,
+  framedTo publishedSize: CGSize
+) async throws {
+  try await captureScreen(
+    slug,
+    within: region,
+    framing: .content(size: publishedSize),
+    changedFrom: nil
+  )
+}
+
+/**
+ Attaches whatever is not the backdrop inside `region`.
+
+ The slug is asserted to be bare `[a-z0-9-]+` — no extension, ever. The
+ export recovers each name from the mangled one `xcresulttool` records, which
+ re-reads a dot as an extension, so a slug carrying one is silently mis-filed.
+
+ `changedFrom` is what makes a sequence of captures work: a page that has
+ been asked to advance settles on its *old* contents until the new ones are
+ drawn, so a wait for stillness alone would file the previous page twice and
+ lose the last one.
+ */
+@MainActor
+@discardableResult
+private func captureScreen(
+  _ slug: String,
+  within region: CGRect,
+  framing: ScreenFraming,
+  changedFrom previous: Data?
+) async throws -> Data {
+  try assertIsSlug(slug)
+  for _ in 0..<stabilityLimit {
+    let content = try await settledScreen(within: region, framing: framing)
+    if content != previous {
+      attach(content, as: slug)
+      return content
+    }
+    try await pause(for: stabilityInterval)
   }
+  throw CaptureFailure("The screen settled on nothing new — something is still animating.")
+}
 
-  /// How far past its own frame a window's shadow reaches. Generous on purpose:
-  /// whatever of it the shadow does not fill is the flat fill the page is
-  /// painted in, and the margin is published whole either way — see
-  /// ``capture(_:around:changedFrom:)``.
-  private static let windowShadowMargin: CGFloat = 64
+/**
+ One settled capture of `region`, reduced to what `framing` publishes.
 
-  /**
-   Attaches `window` and the shadow around it, under `slug`.
-
-   Taken off the screen and cropped to the window's frame *grown* by a margin,
-   rather than off the window itself. `XCUIElement.screenshot()` crops to the
-   frame exactly, and a macOS window's shadow lies outside its frame — so that
-   route yields a picture that stops at a hard edge, with the shadow surviving
-   only as a dark wedge in each rounded corner. On a page whose background the
-   captures are staged to match, a hard edge is the one thing that reads as a
-   pasted-on rectangle.
-
-   The margin is kept whole rather than trimmed back to where the shadow fades
-   out. Trimming would make the size a function of how far the shadow reads,
-   and that differs by appearance — a dark window's shadow disappears into a
-   dark backdrop some thirty points sooner than a light one's does, so the same
-   window would be published at two sizes. What the margin holds beyond the
-   shadow is the flat fill the page is painted in, which costs a few bytes and
-   shows as nothing.
-
-   `window` has to be the only one on screen: the margin would otherwise take
-   in whatever else lies within it.
-   */
-  @discardableResult
-  func capture(
-    _ slug: String,
-    around window: XCUIElement,
-    changedFrom previous: Data? = nil
-  ) -> Data {
-    let margin = Self.windowShadowMargin
-    return captureScreen(
-      slug,
-      within: window.frame.insetBy(dx: -margin, dy: -margin),
-      framing: .region,
-      changedFrom: previous
+ `region` is intersected with the area a window can occupy, which keeps the
+ menu bar and the Dock out: neither is the backdrop, and either one left in
+ the frame anchors the search to the edge it sits on — which is how a search
+ for a 320-point panel comes back holding the whole display. Naming a region
+ at all is the other half of that. The screen's own far edges carry a pixel or
+ two that is not quite the backdrop, and the search cannot tell those from the
+ faintest reach of a shadow, so it is never shown the whole screen.
+ */
+@MainActor
+private func settledScreen(within region: CGRect, framing: ScreenFraming) async throws -> Data {
+  let screenshot = try await waitForStableScreenImage(within: region)
+  guard
+    let full = unsafe screenshot.image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+    let screen = NSScreen.main
+  else { throw CaptureFailure("The screen capture carried no bitmap.") }
+  let scale = CGFloat(full.width) / screen.frame.width
+  let area = screen.placeableArea(inPixelsOf: full).intersection(
+    CGRect(
+      x: region.minX * scale,
+      y: region.minY * scale,
+      width: region.width * scale,
+      height: region.height * scale
     )
+  )
+  guard let cropped = full.cropping(to: area)
+  else { throw CaptureFailure("The captured area lay outside the screen.") }
+  guard let published = try publishedImage(of: cropped, framing: framing, scale: scale),
+    let png = NSBitmapImageRep(cgImage: published).representation(using: .png, properties: [:])
+  else { throw CaptureFailure("Nothing but the backdrop was in the captured area.") }
+  return png
+}
+
+/**
+ The part of `cropped` a framing publishes.
+
+ ``ScreenFraming/region`` publishes the crop whole, whose size is the region
+ the caller named and so is already the same in both appearances.
+ ``ScreenFraming/content(size:)`` publishes a frame of a stated size laid over
+ the subject inside the crop, which is what gives a searched-for subject a
+ size that does not follow its own pixels.
+ */
+private func publishedImage(
+  of cropped: CGImage,
+  framing: ScreenFraming,
+  scale: CGFloat
+) throws -> CGImage? {
+  switch framing {
+    case .region:
+      cropped
+    case .content(let size):
+      cropped.cropping(to: try contentFrame(ofSize: size, in: cropped, scale: scale))
   }
+}
 
-  /**
-   Attaches `region` exactly as it is drawn, under `slug`.
+/**
+ Where a frame of `size` points sits over the subject inside `image`.
 
-   For a detail of a window rather than a window: a section of the settings
-   form is a heading, some rows, and a footer, and a `Form`'s `Section` is not
-   one element in the accessibility tree that the four of them could be framed
-   on. The caller measures the band it wants off the elements that *are* in the
-   tree and hands it over already fixed, so the size published is the size
-   asked for — the same in both appearances, since nothing about a form's
-   layout follows the appearance it is drawn in.
+ Centred on whatever in `image` is not the backdrop, then moved — never
+ resized — until it lies inside the image, so the frame keeps the size it was
+ given wherever macOS happened to draw the subject.
 
-   No margin is added, and none is wanted: what surrounds a band cut out of a
-   window is the rest of that window rather than the backdrop, so there is no
-   shadow to leave room for.
-   */
-  func captureScreenRegion(_ slug: String, within region: CGRect) {
-    captureScreen(slug, within: region, framing: .region, changedFrom: nil)
+ Both of the ways this can go wrong are asserted, because both would publish a
+ plausible-looking image of the wrong thing: a frame the subject overflows
+ ships a panel with an edge cut off, and a frame the searched region cannot
+ hold gets silently intersected down to a smaller one.
+ */
+private func contentFrame(ofSize size: CGSize, in image: CGImage, scale: CGFloat) throws -> CGRect {
+  let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+  let subject = try contentBounds(of: image)
+  let frame = CGRect(
+    origin: .zero,
+    size: CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+  )
+  .centered(on: subject)
+  .heldInside(bounds)
+  try #require(
+    frame.contains(subject),
+    """
+    A \(size.width)×\(size.height)-point frame does not hold this subject, which measures \
+    \(subject.width / scale)×\(subject.height / scale) points with its shadow. The frame is stated \
+    rather than measured so that both appearances publish at one size, so growing it is a change \
+    to make deliberately — in both the capture and every page that embeds it.
+    """
+  )
+  try #require(
+    bounds.contains(frame),
+    """
+    The searched region is smaller than the frame published from it, so the capture would come out \
+    cropped. The region only has to be generous; widen it rather than the frame.
+    """
+  )
+  return frame
+}
+
+/**
+ The bounds of everything in `image` that is not the flat fill its top-left
+ pixel is, which for a staged capture is the backdrop.
+
+ A window's shadow fades into that fill, so the bounds stop where the shadow
+ stops being distinguishable — which is the edge a reader would draw too.
+ */
+private func contentBounds(of image: CGImage) throws -> CGRect {
+  guard let pixels = Pixels(image)
+  else { throw CaptureFailure("The capture could not be read as pixels.") }
+  let backdrop = pixels.colorAt(x: 0, y: 0)
+  let columns = 0..<image.width
+  let rows = 0..<image.height
+  let isContentColumn = { (x: Int) in rows.contains { !pixels.matches(backdrop, x: x, y: $0) } }
+  let isContentRow = { (y: Int) in columns.contains { !pixels.matches(backdrop, x: $0, y: y) } }
+  guard let left = columns.first(where: isContentColumn),
+    let right = columns.reversed().first(where: isContentColumn),
+    let top = rows.first(where: isContentRow),
+    let bottom = rows.reversed().first(where: isContentRow)
+  else { throw CaptureFailure("The whole capture was the backdrop colour.") }
+  return CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
+}
+
+/// Files `png` in the result bundle as `<slug>.png`, the name the export recovers it by.
+private func attach(_ png: Data, as slug: String) {
+  Attachment.record(png, named: "\(slug).png")
+}
+
+/**
+ The whole screen, once two captures of `region` running are byte-identical.
+
+ Two captures of an untouched area are identical to the byte, so a difference
+ means something in it is still moving — an overlay scrollbar fading out, a
+ sheet finishing its slide, a layout pass yet to land. The samples are taken
+ ``settleSampleInterval`` apart until ``settleTimeout`` runs out.
+
+ `region` rather than the whole screen, though the whole screen is what is
+ captured and cropped afterwards. A menu bar holds other people's software,
+ and a countdown or a clock reading seconds redraws every second — which is
+ about as often as the samples are taken, so every pair of samples straddles
+ a tick and the screen is never still by this measure. The run then fails
+ naming an animation nobody can find, on a Mac where nothing about Zephyr is
+ moving at all. What has to hold still is what is being photographed.
+ */
+@MainActor
+private func waitForStableScreenImage(within region: CGRect) async throws -> XCUIScreenshot {
+  let sampler = ScreenSampler(region: region)
+  let deadline = Date(timeIntervalSinceNow: settleTimeout)
+  while !sampler.isSettled() {
+    guard Date() < deadline
+    else { throw CaptureFailure("The screen never settled — something is still animating.") }
+    try await pause(for: settleSampleInterval)
   }
+  return sampler.latest
+}
 
-  /**
-   Attaches the subject inside `region` in a frame of `publishedSize`, under
-   `slug`.
+/// Waits until `region` of the screen stops changing, failing the test if it never does.
+@MainActor
+func waitForScreenToSettle(within region: CGRect) async throws {
+  _ = try await waitForStableScreenImage(within: region)
+}
 
-   For the menu-bar panel, which is the one surface with no element to frame:
-   SwiftUI puts a `MenuBarExtra`'s window into no accessibility tree at all —
-   not the window, not one control inside it — so there is nothing for
-   ``capture(_:around:changedFrom:)`` to be given, and the caller has to say
-   roughly where to look instead. Whatever inside `region` is not the staged
-   backdrop is what the frame is laid over, so the region only has to be
-   generous.
+private func pause(for interval: TimeInterval) async throws {
+  try await Task.sleep(for: .seconds(interval))
+}
 
-   The frame's size is stated by the caller rather than taken from the subject,
-   and that is what makes this slug publishable at all. Every consumer writes
-   one width and one height per slug and swaps the dark file in behind a
-   `<picture>` source, so the two appearances have to come out at one size — and
-   a frame cut back to where the subject stops being distinguishable from the
-   backdrop does not: a dark panel's shadow disappears into a dark backdrop some
-   ten points sooner than a light one's does. That is the same measurement
-   ``capture(_:around:changedFrom:)`` keeps its whole margin rather than trim,
-   for the same reason. So the search finds the panel wherever macOS drew it,
-   and a frame of a fixed size is laid over what it found; what that frame holds
-   beyond the shadow is the flat fill the page is painted in, which costs a few
-   bytes and shows as nothing.
+private func assertIsSlug(_ slug: String) throws {
+  try #require(
+    slug.wholeMatch(of: /[a-z0-9-]+/) != nil,
+    "Screenshot slug “\(slug)” has to be lowercase letters, digits, and hyphens."
+  )
+}
 
-   `publishedSize` has to hold the subject and its shadow together, which is
-   asserted rather than trusted: a frame the panel overflowed would publish it
-   with an edge cut off, and nothing else would say so.
-   */
-  func captureScreenContent(_ slug: String, within region: CGRect, framedTo publishedSize: CGSize) {
-    captureScreen(slug, within: region, framing: .content(size: publishedSize), changedFrom: nil)
-  }
+/**
+ Moves the pointer onto the backdrop beside `element`, where nothing reacts
+ to it. XCUITest leaves the pointer wherever the last click landed, so
+ without this a shot ships a row or a button wearing a hover treatment the
+ reader can't account for.
 
-  /**
-   Attaches whatever is not the backdrop inside `region`.
-
-   The slug is asserted to be bare `[a-z0-9-]+` — no extension, ever. The
-   export recovers each name from the mangled one `xcresulttool` records, which
-   re-reads a dot as an extension, so a slug carrying one is silently mis-filed.
-
-   `changedFrom` is what makes a sequence of captures work: a page that has
-   been asked to advance settles on its *old* contents until the new ones are
-   drawn, so a wait for stillness alone would file the previous page twice and
-   lose the last one.
-   */
-  @discardableResult
-  private func captureScreen(
-    _ slug: String,
-    within region: CGRect,
-    framing: ScreenFraming,
-    changedFrom previous: Data?
-  ) -> Data {
-    assertIsSlug(slug)
-    for _ in 0..<Self.stabilityLimit {
-      guard let content = settledScreen(within: region, framing: framing)
-      else { return Data() }
-      if content != previous {
-        attach(content, as: slug)
-        return content
-      }
-      pause(for: Self.stabilityInterval)
-    }
-    XCTFail("The screen settled on nothing new — something is still animating.")
-    return Data()
-  }
-
-  /**
-   One settled capture of `region`, reduced to what `framing` publishes.
-
-   `region` is intersected with the area a window can occupy, which keeps the
-   menu bar and the Dock out: neither is the backdrop, and either one left in
-   the frame anchors the search to the edge it sits on — which is how a search
-   for a 320-point panel comes back holding the whole display. Naming a region
-   at all is the other half of that. The screen's own far edges carry a pixel or
-   two that is not quite the backdrop, and the search cannot tell those from the
-   faintest reach of a shadow, so it is never shown the whole screen.
-   */
-  private func settledScreen(within region: CGRect, framing: ScreenFraming) -> Data? {
-    let screenshot = waitForStableScreenImage(within: region)
-    guard
-      let full = unsafe screenshot.image.cgImage(forProposedRect: nil, context: nil, hints: nil),
-      let screen = NSScreen.main
-    else {
-      XCTFail("The screen capture carried no bitmap.")
-      return nil
-    }
-    let scale = CGFloat(full.width) / screen.frame.width
-    let area = screen.placeableArea(inPixelsOf: full).intersection(
-      CGRect(
-        x: region.minX * scale,
-        y: region.minY * scale,
-        width: region.width * scale,
-        height: region.height * scale
-      )
-    )
-    guard let cropped = full.cropping(to: area) else {
-      XCTFail("The captured area lay outside the screen.")
-      return nil
-    }
-    guard let published = publishedImage(of: cropped, framing: framing, scale: scale),
-      let png = NSBitmapImageRep(cgImage: published).representation(using: .png, properties: [:])
-    else {
-      XCTFail("Nothing but the backdrop was in the captured area.")
-      return nil
-    }
-    return png
-  }
-
-  /**
-   The part of `cropped` a framing publishes.
-
-   ``ScreenFraming/region`` publishes the crop whole, whose size is the region
-   the caller named and so is already the same in both appearances.
-   ``ScreenFraming/content(size:)`` publishes a frame of a stated size laid over
-   the subject inside the crop, which is what gives a searched-for subject a
-   size that does not follow its own pixels.
-   */
-  private func publishedImage(
-    of cropped: CGImage,
-    framing: ScreenFraming,
-    scale: CGFloat
-  ) -> CGImage? {
-    switch framing {
-      case .region:
-        cropped
-      case .content(let size):
-        cropped.cropping(to: contentFrame(ofSize: size, in: cropped, scale: scale))
-    }
-  }
-
-  /**
-   Where a frame of `size` points sits over the subject inside `image`.
-
-   Centred on whatever in `image` is not the backdrop, then moved — never
-   resized — until it lies inside the image, so the frame keeps the size it was
-   given wherever macOS happened to draw the subject.
-
-   Both of the ways this can go wrong are asserted, because both would publish a
-   plausible-looking image of the wrong thing: a frame the subject overflows
-   ships a panel with an edge cut off, and a frame the searched region cannot
-   hold gets silently intersected down to a smaller one.
-   */
-  private func contentFrame(ofSize size: CGSize, in image: CGImage, scale: CGFloat) -> CGRect {
-    let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-    let subject = contentBounds(of: image)
-    let frame = CGRect(
-      origin: .zero,
-      size: CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
-    )
-    .centered(on: subject)
-    .heldInside(bounds)
-    XCTAssertTrue(
-      frame.contains(subject),
-      "A \(size.width)×\(size.height)-point frame does not hold this subject, which measures "
-        + "\(subject.width / scale)×\(subject.height / scale) points with its shadow. The frame is "
-        + "stated rather than measured so that both appearances publish at one size, so growing it "
-        + "is a change to make deliberately — in both the capture and every page that embeds it."
-    )
-    XCTAssertTrue(
-      bounds.contains(frame),
-      "The searched region is smaller than the frame published from it, so the capture would come "
-        + "out cropped. The region only has to be generous; widen it rather than the frame."
-    )
-    return frame
-  }
-
-  /**
-   The bounds of everything in `image` that is not the flat fill its top-left
-   pixel is, which for a staged capture is the backdrop.
-
-   A window's shadow fades into that fill, so the bounds stop where the shadow
-   stops being distinguishable — which is the edge a reader would draw too.
-   */
-  private func contentBounds(of image: CGImage) -> CGRect {
-    guard let pixels = Pixels(image) else {
-      XCTFail("The capture could not be read as pixels.")
-      return CGRect(x: 0, y: 0, width: image.width, height: image.height)
-    }
-    let backdrop = pixels.colorAt(x: 0, y: 0)
-    let columns = 0..<image.width
-    let rows = 0..<image.height
-    let isContentColumn = { (x: Int) in rows.contains { !pixels.matches(backdrop, x: x, y: $0) } }
-    let isContentRow = { (y: Int) in columns.contains { !pixels.matches(backdrop, x: $0, y: y) } }
-    guard let left = columns.first(where: isContentColumn),
-      let right = columns.reversed().first(where: isContentColumn),
-      let top = rows.first(where: isContentRow),
-      let bottom = rows.reversed().first(where: isContentRow)
-    else {
-      XCTFail("The whole capture was the backdrop colour.")
-      return CGRect(x: 0, y: 0, width: image.width, height: image.height)
-    }
-    return CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
-  }
-
-  /**
-   Files `png` in the result bundle under `slug`.
-
-   `.keepAlways` is load-bearing: attachments default to `.deleteOnSuccess`,
-   and these tests pass by design, so the images would be absent from the
-   bundle the export reads.
-   */
-  private func attach(_ png: Data, as slug: String) {
-    let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
-    attachment.name = slug
-    attachment.lifetime = .keepAlways
-    add(attachment)
-  }
-
-  /**
-   The whole screen, once two captures of `region` running are byte-identical.
-
-   Two captures of an untouched area are identical to the byte, so a difference
-   means something in it is still moving — an overlay scrollbar fading out, a
-   sheet finishing its slide, a layout pass yet to land. The comparison is
-   written as an expectation and handed to `XCTWaiter`, which paces the sampling
-   and holds the deadline, so waiting costs the runner nothing but the time it
-   takes.
-
-   `region` rather than the whole screen, though the whole screen is what is
-   captured and cropped afterwards. A menu bar holds other people's software,
-   and a countdown or a clock reading seconds redraws every second — which is
-   about as often as the waiter re-evaluates, so every pair of samples straddles
-   a tick and the screen is never still by this measure. The run then fails
-   naming an animation nobody can find, on a Mac where nothing about Zephyr is
-   moving at all. What has to hold still is what is being photographed.
-   */
-  private func waitForStableScreenImage(within region: CGRect) -> XCUIScreenshot {
-    let sampler = ScreenSampler(region: region)
-    let settled = XCTNSPredicateExpectation(
-      predicate: NSPredicate { _, _ in sampler.isSettled() },
-      object: nil
-    )
-    if XCTWaiter().wait(for: [settled], timeout: Self.settleTimeout) != .completed {
-      XCTFail("The screen never settled — something is still animating.")
-    }
-    return sampler.latest
-  }
-
-  /// Waits until `region` of the screen stops changing, failing the test if it never does.
-  func waitForScreenToSettle(within region: CGRect) {
-    _ = waitForStableScreenImage(within: region)
-  }
-
-  /**
-   Lets `interval` pass.
-
-   `XCTWaiter` runs the run loop while it waits on an expectation nothing
-   fulfils, so the runner goes on servicing the app it is watching — where a
-   sleep would stop the thread dead for the same quarter second.
-   */
-  private func pause(for interval: TimeInterval) {
-    let nothing = XCTestExpectation(description: "A beat between screen comparisons")
-    nothing.isInverted = true
-    _ = XCTWaiter().wait(for: [nothing], timeout: interval)
-  }
-
-  private func assertIsSlug(_ slug: String) {
-    XCTAssertNotNil(
-      slug.range(of: "^[a-z0-9-]+$", options: .regularExpression),
-      "Screenshot slug “\(slug)” has to be lowercase letters, digits, and hyphens."
-    )
-  }
-
-  /**
-   Moves the pointer onto the backdrop beside `element`, where nothing reacts
-   to it. XCUITest leaves the pointer wherever the last click landed, so
-   without this a shot ships a row or a button wearing a hover treatment the
-   reader can't account for.
-
-   Beside rather than inside: every surface Zephyr is captured on is either an
-   account row, a form row, or a panel action, and all three light up under the
-   pointer. A normalized offset outside the unit square resolves to a point
-   outside the element, and the staged backdrop covers the screen, so this
-   lands on a flat fill however the window happens to be placed.
-   */
-  func parkPointer(beside element: XCUIElement) {
-    element.coordinate(withNormalizedOffset: CGVector(dx: -0.6, dy: 0.5)).hover()
-  }
+ Beside rather than inside: every surface Zephyr is captured on is either an
+ account row, a form row, or a panel action, and all three light up under the
+ pointer. A normalized offset outside the unit square resolves to a point
+ outside the element, and the staged backdrop covers the screen, so this
+ lands on a flat fill however the window happens to be placed.
+ */
+@MainActor
+func parkPointer(beside element: XCUIElement) {
+  element.coordinate(withNormalizedOffset: CGVector(dx: -0.6, dy: 0.5)).hover()
 }
 
 /**
@@ -387,9 +380,8 @@ private enum ScreenFraming {
  Successive captures of the screen, and whether the last two match inside one
  region of it.
 
- A reference type because the predicate an expectation evaluates carries no
- state of its own: each evaluation has to be able to see what the one before it
- captured.
+ A reference type because each sample has to be able to see what the one before
+ it captured.
  */
 @MainActor
 private final class ScreenSampler {

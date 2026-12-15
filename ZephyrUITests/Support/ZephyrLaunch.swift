@@ -1,4 +1,5 @@
-import XCTest
+import Foundation
+import XCUIAutomation
 import XCUITestKit
 
 /**
@@ -28,7 +29,7 @@ enum Zephyr {
     appearance: Appearance? = nil,
     windowSizes: [String: CGSize] = [:],
     panelState: String? = nil
-  ) -> XCUIApplication {
+  ) async -> XCUIApplication {
     let app = configure(appearance: appearance, windowSizes: windowSizes)
     // Zephyr's own switches go last. The argument domain reads the token after
     // a `-key` as that key's value, and these carry none — so a switch placed
@@ -42,7 +43,7 @@ enum Zephyr {
     if let panelState {
       app.launchArguments.append("--uitest-panel-state=\(panelState)")
     }
-    app.launchAndWaitUntilReady(readyElement: { $0.buttons["linkAccountButton"] })
+    await app.launchAndWaitUntilReady(readyElement: { $0.buttons["linkAccountButton"] })
     bringToFront(app)
     return app
   }
@@ -58,11 +59,11 @@ enum Zephyr {
   static func launchSyncIssues(
     appearance: Appearance? = nil,
     windowSizes: [String: CGSize] = [:]
-  ) -> XCUIApplication {
+  ) async -> XCUIApplication {
     let app = configure(appearance: appearance, windowSizes: windowSizes)
     app.launchArguments.append("--uitest-show-sync-issues")
     app.launchArguments.append("--uitest-sample-accounts")
-    app.launchAndWaitUntilReady(readyElement: { $0.descendant(id: "syncIssuesList") })
+    await app.launchAndWaitUntilReady(readyElement: { $0.descendant(id: "syncIssuesList") })
     bringToFront(app)
     return app
   }
@@ -75,7 +76,7 @@ enum Zephyr {
    launch of its own rather than a click in the launch every other capture
    shares.
    */
-  static func launchSetup(appearance: Appearance? = nil) -> XCUIApplication {
+  static func launchSetup(appearance: Appearance? = nil) async -> XCUIApplication {
     let app = configure(appearance: appearance, windowSizes: [:])
     app.launchArguments.append("--uitest-show-setup")
     // The canned accounts as well, so the pages that name one have something to
@@ -85,7 +86,7 @@ enum Zephyr {
     // The footer's own button: it is on every page but the last, and waiting
     // for it means waiting for a page that has been laid out rather than for a
     // window that has merely opened.
-    app.launchAndWaitUntilReady(readyElement: { $0.buttons["setupContinueButton"] })
+    await app.launchAndWaitUntilReady(readyElement: { $0.buttons["setupContinueButton"] })
     bringToFront(app)
     return app
   }
@@ -100,13 +101,13 @@ enum Zephyr {
    screen — so each subject takes a launch, as setup and the sync-issues window
    do.
    */
-  static func launchDesign(_ subject: String, appearance: Appearance) -> XCUIApplication {
+  static func launchDesign(_ subject: String, appearance: Appearance) async -> XCUIApplication {
     let app = configure(appearance: appearance, windowSizes: [:])
     app.launchArguments.append("--uitest-show-design=\(subject)")
     // The canned accounts as well: the share sheet lists them, and the widget
     // layouts are drawn on their figures.
     app.launchArguments.append("--uitest-sample-accounts")
-    app.launchAndWaitUntilReady(readyElement: { $0.windows[DesignScreen.windowTitle] })
+    await app.launchAndWaitUntilReady(readyElement: { $0.windows[DesignScreen.windowTitle] })
     bringToFront(app)
     return app
   }

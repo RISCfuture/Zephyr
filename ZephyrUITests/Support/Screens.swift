@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// The main window: the account list, its unlink flow, and the link sheet entry.
@@ -17,16 +19,16 @@ struct MainScreen {
     appearance: Zephyr.Appearance? = nil,
     windowSizes: [String: CGSize] = [:],
     panelState: String? = nil
-  ) -> Self {
+  ) async -> Self {
     let screen = Self(
-      app: Zephyr.launch(
+      app: await Zephyr.launch(
         sampleAccounts: sampleAccounts,
         appearance: appearance,
         windowSizes: windowSizes,
         panelState: panelState
       )
     )
-    screen.linkButton.assertExists("Accounts window did not appear")
+    await screen.linkButton.assertExists("Accounts window did not appear")
     return screen
   }
 
@@ -35,10 +37,10 @@ struct MainScreen {
     app.staticTexts["accountName-\(accountID)"]
   }
 
-  func openLinkSheet() -> LinkSheetScreen {
+  func openLinkSheet() async -> LinkSheetScreen {
     linkButton.click()
     let sheet = LinkSheetScreen(app: app)
-    sheet.connectButton.assertExists("Link sheet did not appear")
+    await sheet.connectButton.assertExists("Link sheet did not appear")
     return sheet
   }
 
@@ -48,8 +50,8 @@ struct MainScreen {
    Reachable whether or not a window is up: Zephyr is an agent app, so the
    menu-bar item is the way back in once the accounts window is closed.
    */
-  func openMenuBarPanel() -> MenuBarPanelScreen {
-    MenuBarPanelScreen.open(in: app)
+  func openMenuBarPanel() async -> MenuBarPanelScreen {
+    await MenuBarPanelScreen.open(in: app)
   }
 
   /**
@@ -61,14 +63,14 @@ struct MainScreen {
    menu from, and locating a menu item by its localized title would tie the
    test to its wording.
    */
-  func unlinkAccount(accountID: String) {
+  func unlinkAccount(accountID: String) async {
     accountRow(accountID: accountID).click()
     app.typeKey(.delete, modifierFlags: [])
     let byIdentifier = app.buttons["confirmUnlinkButton"]
-    if byIdentifier.wait(timeout: ScaledTimeouts.short) {
+    if await byIdentifier.wait(timeout: ScaledTimeouts.short) {
       byIdentifier.click()
     } else {
-      app.buttons["Unlink"]
+      await app.buttons["Unlink"]
         .assertExists("Unlink confirmation did not appear", timeout: ScaledTimeouts.short)
         .click()
     }
@@ -76,8 +78,8 @@ struct MainScreen {
 
   /// Closes the accounts window and waits for it to go, so nothing that
   /// follows runs while it is still sliding away.
-  func close() {
-    window.closeWindow(in: app)
+  func close() async {
+    await window.closeWindow(in: app)
   }
 
   func attachScreenshot(named name: String) {
@@ -109,15 +111,15 @@ struct LinkSheetScreen {
 
   /// Waits for the link flows to be built (the connect button enables once
   /// they are, and so does everything in the fallback).
-  func waitUntilFlowReady() -> Bool {
-    connectButton.waitFor(NSPredicate(format: "isEnabled == true"))
+  func waitUntilFlowReady() async -> Bool {
+    await connectButton.waitFor(NSPredicate(format: "isEnabled == true"))
   }
 
   /// Opens the code fallback and waits for the field it folds out.
   @discardableResult
-  func revealCodeEntry() -> Self {
+  func revealCodeEntry() async -> Self {
     enterCodeButton.click()
-    codeField.assertExists("The code field did not fold out of the fallback")
+    await codeField.assertExists("The code field did not fold out of the fallback")
     return self
   }
 
@@ -143,18 +145,18 @@ struct LinkSheetScreen {
   /// Submits the entered code expecting Dropbox to reject it, and waits for the
   /// message the sheet shows in its place.
   @discardableResult
-  func failToLink(timeout: TimeInterval = ScaledTimeouts.element) -> Self {
+  func failToLink(timeout: TimeInterval = ScaledTimeouts.element) async -> Self {
     confirmButton.click()
-    errorMessage.assertExists("The sheet reported no failure", timeout: timeout)
+    await errorMessage.assertExists("The sheet reported no failure", timeout: timeout)
     return self
   }
 
   /// Dismisses the sheet without linking and returns the accounts window
   /// behind it.
   @discardableResult
-  func cancel() -> MainScreen {
+  func cancel() async -> MainScreen {
     cancelButton.click()
-    return dismissed()
+    return await dismissed()
   }
 
   /**
@@ -167,9 +169,9 @@ struct LinkSheetScreen {
      budget as the account it is waited on for.
    */
   @discardableResult
-  func confirmLink(timeout: TimeInterval = ScaledTimeouts.element) -> MainScreen {
+  func confirmLink(timeout: TimeInterval = ScaledTimeouts.element) async -> MainScreen {
     confirmButton.click()
-    return dismissed(within: timeout)
+    return await dismissed(within: timeout)
   }
 
   func attachScreenshot(named name: String) {
@@ -177,8 +179,9 @@ struct LinkSheetScreen {
   }
 
   /// The accounts window the sheet leaves behind, once the sheet itself is gone.
-  private func dismissed(within timeout: TimeInterval = ScaledTimeouts.element) -> MainScreen {
-    connectButton.assertHidden("Link sheet did not dismiss", timeout: timeout)
+  private func dismissed(within timeout: TimeInterval = ScaledTimeouts.element) async -> MainScreen
+  {
+    await connectButton.assertHidden("Link sheet did not dismiss", timeout: timeout)
     return MainScreen(app: app)
   }
 }
@@ -195,11 +198,11 @@ struct SyncIssuesScreen {
   static func launch(
     appearance: Zephyr.Appearance? = nil,
     windowSizes: [String: CGSize] = [:]
-  ) -> Self {
+  ) async -> Self {
     let screen = Self(
-      app: Zephyr.launchSyncIssues(appearance: appearance, windowSizes: windowSizes)
+      app: await Zephyr.launchSyncIssues(appearance: appearance, windowSizes: windowSizes)
     )
-    screen.window.assertExists("The sync-issues window never opened.")
+    await screen.window.assertExists("The sync-issues window never opened.")
     return screen
   }
 }
@@ -236,11 +239,11 @@ struct DesignScreen {
     _ subject: String,
     appearance: Zephyr.Appearance,
     readyIdentifier: String? = nil
-  ) -> Self {
-    let screen = Self(app: Zephyr.launchDesign(subject, appearance: appearance))
-    screen.window.assertExists("The design gallery never opened “\(subject)”.")
+  ) async -> Self {
+    let screen = Self(app: await Zephyr.launchDesign(subject, appearance: appearance))
+    await screen.window.assertExists("The design gallery never opened “\(subject)”.")
     if let readyIdentifier {
-      screen.app
+      await screen.app
         .descendant(id: readyIdentifier)
         .assertExists("“\(subject)” never finished loading.")
     }
@@ -269,9 +272,9 @@ struct SetupScreen {
   var hasNextPage: Bool { continueButton.exists }
 
   /// Launches the app onto first-run setup and waits for its window.
-  static func launch(appearance: Zephyr.Appearance? = nil) -> Self {
-    let screen = Self(app: Zephyr.launchSetup(appearance: appearance))
-    screen.window.assertExists("The setup window never opened.")
+  static func launch(appearance: Zephyr.Appearance? = nil) async -> Self {
+    let screen = Self(app: await Zephyr.launchSetup(appearance: appearance))
+    await screen.window.assertExists("The setup window never opened.")
     return screen
   }
 
@@ -350,10 +353,10 @@ struct MenuBarPanelScreen {
    tree to be waited on. The app is brought forward first, so the click lands
    on Zephyr's item rather than on whatever is in front.
    */
-  static func open(in app: XCUIApplication) -> Self {
+  static func open(in app: XCUIApplication) async -> Self {
     app.activate()
     let screen = Self(app: app)
-    screen.statusItem
+    await screen.statusItem
       .assertExists("Zephyr put no item in the menu bar.")
       .click()
     return screen
@@ -366,9 +369,9 @@ struct MenuBarPanelScreen {
    bar to open Settings from, and a key equivalent needs some window in front
    to take it. Opening Settings dismisses the panel.
    */
-  func openSettings() -> SettingsScreen {
-    let window = app.openSettings()
-    window.assertExists("Settings never opened from the menu-bar panel.")
+  func openSettings() async -> SettingsScreen {
+    let window = await app.openSettings()
+    await window.assertExists("Settings never opened from the menu-bar panel.")
     return SettingsScreen(app: app, window: window)
   }
 }
@@ -413,32 +416,38 @@ struct SettingsScreen {
    The help book is built into both.
    */
   var bandwidthSection: CGRect {
-    let bandwidth = helpLink(ofSection: "bandwidth")
-      .assertExists("Settings showed no Bandwidth section.")
-      .frame
-    let metered = helpLink(ofSection: "meteredNetworks")
-      .assertExists("Settings showed no Metered Networks section, which is what bounds Bandwidth.")
-      .frame
-    let top = bandwidth.minY - Self.headingInset
-    let band = CGRect(
-      x: window.frame.minX,
-      y: top,
-      width: window.frame.width,
-      height: metered.minY - Self.headingInset - top
-    )
-    XCTAssertTrue(
-      window.frame.contains(band),
-      "The Bandwidth section is not wholly inside the settings window, so the band would be cut. "
-        + "Settings opens at the size its scene declares and scrolls from the top, which is what "
-        + "puts this section in view."
-    )
-    return band
+    get async throws {
+      let bandwidth = await helpLink(ofSection: "bandwidth")
+        .assertExists("Settings showed no Bandwidth section.")
+        .frame
+      let metered = await helpLink(ofSection: "meteredNetworks")
+        .assertExists(
+          "Settings showed no Metered Networks section, which is what bounds Bandwidth."
+        )
+        .frame
+      let top = bandwidth.minY - Self.headingInset
+      let band = CGRect(
+        x: window.frame.minX,
+        y: top,
+        width: window.frame.width,
+        height: metered.minY - Self.headingInset - top
+      )
+      try #require(
+        window.frame.contains(band),
+        """
+        The Bandwidth section is not wholly inside the settings window, so the band would be cut. \
+        Settings opens at the size its scene declares and scrolls from the top, which is what puts \
+        this section in view.
+        """
+      )
+      return band
+    }
   }
 
   /// Closes Settings and waits for it to go, so nothing that follows runs
   /// while it is still sliding away.
-  func close() {
-    window.closeWindow(in: app)
+  func close() async {
+    await window.closeWindow(in: app)
   }
 
   /// The help link a section's heading carries, named in the app's
@@ -453,12 +462,7 @@ struct SettingsScreen {
 @MainActor
 enum Attachments {
   static func attach(_ screenshot: XCUIScreenshot, named name: String) {
-    let attachment = XCTAttachment(screenshot: screenshot)
-    attachment.name = name
-    attachment.lifetime = .keepAlways
-    XCTContext.runActivity(named: name) { activity in
-      activity.add(attachment)
-    }
+    Attachment.record(screenshot.image, named: name)
   }
 }
 
@@ -471,9 +475,9 @@ extension XCUIElement {
    The window is clicked first so that ⌘W, which is sent to the app rather
    than to a close button, lands on this one.
    */
-  func closeWindow(in app: XCUIApplication) {
+  func closeWindow(in app: XCUIApplication) async {
     click()
     app.typeKey("w", modifierFlags: .command)
-    assertHidden()
+    await assertHidden()
   }
 }

@@ -1,9 +1,16 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
-final class ZephyrUITests: XCTestCase {
+@MainActor
+struct ZephyrUITests {
   private static let codeTimeout: TimeInterval = ScaledTimeouts.scaled(900)
   private static let linkTimeout: TimeInterval = ScaledTimeouts.scaled(180)
+
+  /// The file the live link test reads its authorization code from, if the run names one.
+  nonisolated private static let codeFilePath =
+    ProcessInfo.processInfo.environment["ZEPHYR_UITEST_CODE_FILE"]
 
   /// A code shaped like Dropbox's own but authorizing nothing, so submitting it
   /// reaches the same rejection a mistyped one does.
@@ -13,22 +20,18 @@ final class ZephyrUITests: XCTestCase {
   /// photographed at the same width however the window was last left.
   private static let windowSizes = ["Zephyr": CGSize(width: 560, height: 160)]
 
-  override func setUpWithError() throws {
-    continueAfterFailure = false
-  }
+  @Test
+  func `Sample accounts list and unlink flow`() async {
+    let screen = await MainScreen.launch(sampleAccounts: true)
 
-  @MainActor
-  func testSampleAccountsListAndUnlinkFlow() throws {
-    let screen = MainScreen.launch(sampleAccounts: true)
-
-    screen.accountRow(accountID: "dbid:preview-personal").assertExists()
-    screen.accountRow(accountID: "dbid:preview-work").assertExists()
+    await screen.accountRow(accountID: "dbid:preview-personal").assertExists()
+    await screen.accountRow(accountID: "dbid:preview-work").assertExists()
     screen.attachScreenshot(named: "accounts-list")
 
-    screen.unlinkAccount(accountID: "dbid:preview-personal")
+    await screen.unlinkAccount(accountID: "dbid:preview-personal")
 
-    screen.accountRow(accountID: "dbid:preview-personal").assertHidden()
-    screen.accountRow(accountID: "dbid:preview-work").assertExists()
+    await screen.accountRow(accountID: "dbid:preview-personal").assertHidden()
+    await screen.accountRow(accountID: "dbid:preview-work").assertExists()
   }
 
   /**
@@ -40,35 +43,43 @@ final class ZephyrUITests: XCTestCase {
    dropbox.com. Every state is attached as it is reached, so the sequence the
    sheet draws is readable from a test run rather than only from the app.
    */
-  @MainActor
-  func testLinkSheetWalksItsCodeFallbackAndCancels() throws {
-    let screen = MainScreen.launch(
+  @Test
+  func `Link sheet walks its code fallback and cancels`() async throws {
+    let screen = await MainScreen.launch(
       sampleAccounts: true,
       appearance: .light,
       windowSizes: Self.windowSizes
     )
 
-    let sheet = screen.openLinkSheet()
-    XCTAssertTrue(sheet.waitUntilFlowReady())
-    sheet.codeField.assertHidden("The code field must wait to be asked for")
-    XCTAssertFalse(sheet.confirmButton.exists, "Link must wait for a code to link with")
-    var previous = capture("link-sheet-1-connect", around: screen.window)
+    let sheet = await screen.openLinkSheet()
+    try #require(await sheet.waitUntilFlowReady())
+    await sheet.codeField.assertHidden("The code field must wait to be asked for")
+    try #require(!sheet.confirmButton.exists, "Link must wait for a code to link with")
+    var previous = try await capture("link-sheet-1-connect", around: screen.window)
 
-    sheet.revealCodeEntry()
-    XCTAssertFalse(sheet.confirmButton.isEnabled, "Link must be disabled without a code")
-    previous = capture("link-sheet-2-code-empty", around: screen.window, changedFrom: previous)
+    await sheet.revealCodeEntry()
+    try #require(!sheet.confirmButton.isEnabled, "Link must be disabled without a code")
+    previous = try await capture(
+      "link-sheet-2-code-empty",
+      around: screen.window,
+      changedFrom: previous
+    )
 
     sheet.openBrowser()
     sheet.enterCode(Self.rejectedCode)
-    XCTAssertTrue(sheet.confirmButton.isEnabled, "Link must enable once a code is entered")
-    previous = capture("link-sheet-3-code-entered", around: screen.window, changedFrom: previous)
+    try #require(sheet.confirmButton.isEnabled, "Link must enable once a code is entered")
+    previous = try await capture(
+      "link-sheet-3-code-entered",
+      around: screen.window,
+      changedFrom: previous
+    )
 
-    sheet.failToLink(timeout: Self.linkTimeout)
-    sheet.codeField.assertExists("The sheet must keep the code for a retry")
-    capture("link-sheet-4-rejected", around: screen.window, changedFrom: previous)
+    await sheet.failToLink(timeout: Self.linkTimeout)
+    await sheet.codeField.assertExists("The sheet must keep the code for a retry")
+    try await capture("link-sheet-4-rejected", around: screen.window, changedFrom: previous)
 
-    let accounts = sheet.cancel()
-    accounts.linkButton.assertExists("The accounts window did not come back")
+    let accounts = await sheet.cancel()
+    await accounts.linkButton.assertExists("The accounts window did not come back")
   }
 
   /**
@@ -85,38 +96,38 @@ final class ZephyrUITests: XCTestCase {
    the authorization page in the default browser, then waits for that file to
    appear and pastes its contents as the authorization code.
    */
-  @MainActor
-  func testLiveLinkThroughRealDropboxByPastedCode() throws {
-    guard let codeFilePath = ProcessInfo.processInfo.environment["ZEPHYR_UITEST_CODE_FILE"] else {
-      throw XCTSkip("Set ZEPHYR_UITEST_CODE_FILE to run the live link flow.")
-    }
+  @Test(
+    .enabled(if: Self.codeFilePath != nil, "Set ZEPHYR_UITEST_CODE_FILE to run the live link flow.")
+  )
+  func `Live link through real Dropbox by pasted code`() async throws {
+    let codeFilePath = try #require(Self.codeFilePath)
 
-    let screen = MainScreen.launch(sampleAccounts: false)
-    let sheet = screen.openLinkSheet()
-    XCTAssertTrue(sheet.waitUntilFlowReady())
-    sheet.revealCodeEntry()
+    let screen = await MainScreen.launch(sampleAccounts: false)
+    let sheet = await screen.openLinkSheet()
+    try #require(await sheet.waitUntilFlowReady())
+    await sheet.revealCodeEntry()
     sheet.openBrowser()
 
-    let code = try waitForCode(atPath: codeFilePath)
+    let code = try await waitForCode(atPath: codeFilePath)
     sheet.enterCode(code)
-    let accounts = sheet.confirmLink(timeout: Self.linkTimeout)
+    let accounts = await sheet.confirmLink(timeout: Self.linkTimeout)
 
-    accounts.accountRow(accountID: "dbid:AABz-XgvoTj7WeGRnZdbwQHgdAPhbL-hl8I")
+    await accounts.accountRow(accountID: "dbid:AABz-XgvoTj7WeGRnZdbwQHgdAPhbL-hl8I")
       .assertExists("The linked account row never appeared", timeout: Self.linkTimeout)
     accounts.attachScreenshot(named: "linked-account")
   }
 
-  private func waitForCode(atPath path: String) throws -> String {
-    let appeared = XCTNSPredicateExpectation(
-      predicate: NSPredicate { _, _ in FileManager.default.fileExists(atPath: path) },
-      object: nil
-    )
-    guard XCTWaiter().wait(for: [appeared], timeout: Self.codeTimeout) == .completed else {
-      throw XCTSkip("No authorization code arrived within \(Int(Self.codeTimeout)) seconds.")
+  private func waitForCode(atPath path: String) async throws -> String {
+    let deadline = Date(timeIntervalSinceNow: Self.codeTimeout)
+    while !FileManager.default.fileExists(atPath: path) {
+      if Date() >= deadline {
+        try Test.cancel("No authorization code arrived within \(Int(Self.codeTimeout)) seconds.")
+      }
+      try await Task.sleep(for: .seconds(1))
     }
     let code = try String(contentsOfFile: path, encoding: .utf8)
       .trimmingCharacters(in: .whitespacesAndNewlines)
-    XCTAssertFalse(code.isEmpty, "The code file was empty")
+    try #require(!code.isEmpty, "The code file was empty")
     return code
   }
 }

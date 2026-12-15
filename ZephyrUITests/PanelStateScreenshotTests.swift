@@ -1,10 +1,12 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /**
  Photographs the menu-bar panel in each of the states it can be in.
 
- A class of its own, apart from ``ScreenshotUITests``, and deliberately so.
+ A suite of its own, apart from ``ScreenshotUITests``, and deliberately so.
  That suite's captures are published — `fastlane site_screenshots` names it
  with `-only-testing:`, and `Scripts/export-screenshots.sh` owns the site's and
  the help book's image directories outright, filing whatever attachments it finds
@@ -19,7 +21,8 @@ import XCUITestKit
  to enter on cue — a hotspot joined, a route lost, an approval withheld, a token
  revoked.
  */
-final class PanelStateScreenshotTests: XCTestCase {
+@MainActor
+struct PanelStateScreenshotTests {
   /// The panel arrangements captured, each named as ``PanelState`` names it so
   /// the launch argument and the file are the same word.
   private static let states = [
@@ -49,23 +52,23 @@ final class PanelStateScreenshotTests: XCTestCase {
    */
   private static let stateSize = CGSize(width: 448, height: 520)
 
-  override func setUpWithError() throws {
-    continueAfterFailure = false
-    try XCTSkipUnless(
-      ScreenshotPreconditions.machineCanCapture,
-      "Screenshots need a capture-ready Mac: \(ScreenshotPreconditions.unmetRequirement)."
-    )
+  init() throws {
+    if !ScreenshotPreconditions.machineCanCapture {
+      try Test.cancel(
+        "Screenshots need a capture-ready Mac: \(ScreenshotPreconditions.unmetRequirement)."
+      )
+    }
   }
 
-  @MainActor
-  func testCapturesPanelStatesInLightAppearance() { capturePanels(in: .light) }
-  @MainActor
-  func testCapturesPanelStatesInDarkAppearance() { capturePanels(in: .dark) }
+  @Test
+  func capturesPanelStatesInLightAppearance() async throws { try await capturePanels(in: .light) }
 
-  @MainActor
-  private func capturePanels(in appearance: Zephyr.Appearance) {
+  @Test
+  func capturesPanelStatesInDarkAppearance() async throws { try await capturePanels(in: .dark) }
+
+  private func capturePanels(in appearance: Zephyr.Appearance) async throws {
     for state in Self.states {
-      capturePanel(in: state, appearance: appearance)
+      try await capturePanel(in: state, appearance: appearance)
     }
   }
 
@@ -77,20 +80,19 @@ final class PanelStateScreenshotTests: XCTestCase {
    of an area at all, since a `MenuBarExtra`'s window reaches no accessibility
    tree to be measured.
    */
-  @MainActor
-  private func capturePanel(in state: String, appearance: Zephyr.Appearance) {
-    let accounts = MainScreen.launch(
+  private func capturePanel(in state: String, appearance: Zephyr.Appearance) async throws {
+    let accounts = await MainScreen.launch(
       sampleAccounts: true,
       appearance: appearance,
       windowSizes: Self.windowSizes,
       panelState: state
     )
     defer { accounts.app.terminate() }
-    accounts.close()
+    await accounts.close()
 
-    let panel = accounts.openMenuBarPanel()
+    let panel = await accounts.openMenuBarPanel()
     parkPointer(beside: panel.statusItem)
-    captureScreenContent(
+    try await captureScreenContent(
       slug("panel-\(state)", in: appearance),
       within: panel.searchArea,
       framedTo: Self.stateSize
@@ -100,7 +102,6 @@ final class PanelStateScreenshotTests: XCTestCase {
   /// The name a capture is filed under: the light one is the slug itself, and
   /// the dark one is that slug with a suffix — the same pairing the published
   /// captures use, so a reader of both sets reads one naming scheme.
-  @MainActor
   private func slug(_ name: String, in appearance: Zephyr.Appearance) -> String {
     switch appearance {
       case .light: name

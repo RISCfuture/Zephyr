@@ -5,5 +5,5 @@ excluded:
   - build
 
 disabled_rules:
-  # Nimble is not a dependency; the tests use XCTest and Swift Testing.
+  # Nimble is not a dependency; the tests use Swift Testing.
   - prefer_nimble

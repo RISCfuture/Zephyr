@@ -15,7 +15,7 @@
     ]
   },
   "mac": {
-    "test": "ZephyrUITests/MacStoreScreenshots/testCaptureStills",
+    "test": "ZephyrUITests/MacStoreScreenshots/captureStills()",
     "size": "2560x1600",
     "capture": "window"
   }
