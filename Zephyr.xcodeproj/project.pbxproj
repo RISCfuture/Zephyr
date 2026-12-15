@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 100;
+	objectVersion = 110;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -925,7 +925,7 @@
 				01EFFC0130390000008297A1 /* XCRemoteSwiftPackageReference "XCUIPromoKit" */,
 				0AC0000000000000000000C3 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
 			);
-			preferredProjectObjectVersion = 100;
+			preferredProjectObjectVersion = 110;
 			productRefGroup = 01EFF35C3038864A0082969B /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
