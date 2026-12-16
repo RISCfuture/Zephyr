@@ -55,7 +55,7 @@ struct MacStoreScreenshots {
     window.owningApplication?.bundleIdentifier == bundleIdentifier
   }
 
-  @Test
+  @Test(.tags(.promo))
   func captureStills() async throws {
     let accounts = await MainScreen.launch(
       sampleAccounts: true,
