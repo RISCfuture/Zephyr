@@ -22,6 +22,7 @@ import XCUITestKit
  revoked.
  */
 @MainActor
+@Suite(.terminatesApp)
 struct PanelStateScreenshotTests {
   /// The panel arrangements captured, each named as ``PanelState`` names it so
   /// the launch argument and the file are the same word.

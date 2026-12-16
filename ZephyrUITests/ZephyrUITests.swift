@@ -4,6 +4,7 @@ import XCUIAutomation
 import XCUITestKit
 
 @MainActor
+@Suite(.terminatesApp)
 struct ZephyrUITests {
   private static let codeTimeout: TimeInterval = ScaledTimeouts.scaled(900)
   private static let linkTimeout: TimeInterval = ScaledTimeouts.scaled(180)

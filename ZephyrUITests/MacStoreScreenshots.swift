@@ -22,6 +22,7 @@ import XCUITestKit
  Recording permission.
  */
 @MainActor
+@Suite(.terminatesApp)
 struct MacStoreScreenshots {
   /// The design-layer surfaces in the listing, with the element that says each
   /// has finished loading. See ``ScreenshotUITests`` for why they are waited on.

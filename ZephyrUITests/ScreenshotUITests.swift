@@ -17,6 +17,7 @@ import XCUITestKit
  both and a light-only image is the one element on a dark page that doesn't.
  */
 @MainActor
+@Suite(.terminatesApp)
 struct ScreenshotUITests {
   /// How many pages first-run setup walks through, which the animation is made
   /// of. Asserted rather than assumed: a page that stopped being reached would
