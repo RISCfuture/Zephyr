@@ -10,6 +10,11 @@ import libZephyr
  optional ``UpdateChecking`` their entry point hands it.
  */
 public struct ZephyrScenes: Scene {
+  /// Whether an XCTest bundle is hosted by this process.
+  private static var runsUnderUnitTests: Bool {
+    ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+  }
+
   @State private var model: AppModel
 
   /// Whether the accounts window presents itself at launch: only when setup
@@ -21,11 +26,17 @@ public struct ZephyrScenes: Scene {
       || (AppModel.launchesWithSetupSuppressed
         && !UserDefaults.standard.bool(forKey: AppModel.hasLinkedAccountsDefaultsKey)))
 
+  /// Whether the surfaces ask the system for the user's declared age range:
+  /// only in the App Store build, and never in a unit-test host or a UI-test
+  /// launch.
+  private let requestsAgeRange: Bool
+
   public var body: some Scene {
     MenuBarExtra {
       MenuBarPanel()
         .environment(model)
         .holdsStillForCapture()
+        .requestsAgeRangeOnce(isEnabled: requestsAgeRange)
     } label: {
       MenuBarMark(model: model)
         .holdsStillForCapture()
@@ -36,6 +47,7 @@ public struct ZephyrScenes: Scene {
       ContentView()
         .environment(model)
         .holdsStillForCapture()
+        .requestsAgeRangeOnce(isEnabled: requestsAgeRange)
     }
     .defaultSize(width: 520, height: 360)
     .windowResizability(.contentMinSize)
@@ -53,6 +65,7 @@ public struct ZephyrScenes: Scene {
     Window(Text("Welcome to Zephyr", bundle: #bundle), id: WindowID.setup) {
       SetupView()
         .environment(model)
+        .requestsAgeRangeOnce(isEnabled: requestsAgeRange)
     }
     .windowResizability(.contentSize)
     .defaultLaunchBehavior(model.isSetupPending ? .presented : .suppressed)
@@ -103,6 +116,11 @@ public struct ZephyrScenes: Scene {
       // pinned while AppKit is still launching.
       ScreenshotStaging.install()
     #endif
+    requestsAgeRange =
+      featureFlags.isAppStoreBuild
+      && !AppModel.launchesWithSetupSuppressed
+      && !AppModel.launchesWithSetupPresented
+      && !Self.runsUnderUnitTests
     let model = AppModel(featureFlags: featureFlags, updates: updates)
     _model = State(initialValue: model)
     // The accounts window may never appear, so loading cannot hang off a

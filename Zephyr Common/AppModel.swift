@@ -20,6 +20,10 @@ final class AppModel {
   /// The `UserDefaults` flag recording that first-run setup finished.
   static let hasCompletedSetupDefaultsKey = "hasCompletedSetup"
 
+  /// The `UserDefaults` flag recording that the system has been asked for the
+  /// user's declared age range.
+  static let ageRangeRequestedDefaultsKey = "ageRangeRequested"
+
   /// The `UserDefaults` flag recording that first-run setup was begun, which
   /// is what tells a half-finished run apart from one that never ran.
   static let hasStartedSetupDefaultsKey = "hasStartedSetup"

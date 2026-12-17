@@ -4,6 +4,36 @@ Release notes for Zephyr. The version headings are what
 `Scripts/release-notes.sh` reads, and what the Release workflow attaches to a
 GitHub release — so a heading is `## <version>`, matching the tag exactly.
 
+## 2.1.1
+
+### Changed
+
+- The Mac App Store edition asks once for your age range, as California law
+  requires. Zephyr doesn’t use or keep your answer.
+
+## 2.1.1 de-DE
+
+### Geändert
+
+- Die Version aus dem Mac App Store fragt einmalig nach deiner Altersgruppe,
+  wie es kalifornisches Recht verlangt. Zephyr verwendet und speichert deine
+  Antwort nicht.
+
+## 2.1.1 fr-FR
+
+### Modifications
+
+- La version du Mac App Store vous demande une seule fois votre tranche d’âge,
+  comme l’exige la loi californienne. Zephyr n’utilise ni ne conserve votre
+  réponse.
+
+## 2.1.1 es-ES
+
+### Cambios
+
+- La versión del Mac App Store te pregunta una sola vez tu franja de edad, como
+  exige la ley de California. Zephyr no usa ni guarda tu respuesta.
+
 ## 2.1
 
 ### Added
