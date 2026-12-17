@@ -18,8 +18,9 @@ public struct AccountEntity: AppEntity {
   /// not, and a validating accessor is less code than conforming it.
   public let id: String
 
-  /// The account holder's name, as Dropbox reports it.
-  public let displayName: String
+  /// The account's name in Zephyr: the user's label for it, or the holder's
+  /// name, qualified when another linked account shares it.
+  public let label: String
 
   /// The account's email address, which is what tells two of them apart.
   public let email: String
@@ -33,13 +34,13 @@ public struct AccountEntity: AppEntity {
   }
 
   public var displayRepresentation: DisplayRepresentation {
-    DisplayRepresentation(title: "\(displayName)", subtitle: "\(email)")
+    DisplayRepresentation(title: "\(label)", subtitle: "\(email)")
   }
 
-  /// Describes a linked account.
-  public init(_ configuration: AccountConfiguration) {
+  /// Describes a linked account, under the label Zephyr shows for it.
+  public init(_ configuration: AccountConfiguration, label: String) {
     id = configuration.accountID.rawValue
-    displayName = configuration.displayName
+    self.label = label
     email = configuration.email
   }
 }
@@ -48,25 +49,29 @@ public struct AccountEntity: AppEntity {
 public struct AccountEntityQuery: EntityQuery, EntityStringQuery {
   public init() {}
 
+  /// Every account a shortcut may act as, each under its label.
+  private static func linkedEntities() async throws -> [AccountEntity] {
+    let accounts = try await SharedAccountService.shared.scriptableAccounts()
+    let labels = accounts.labels()
+    return accounts.map {
+      AccountEntity($0, label: labels[$0.accountID, default: $0.displayName])
+    }
+  }
+
   /// The accounts named by these identifiers, leaving out any that are no
   /// longer linked — which reads to the reader as an account that has gone,
   /// rather than as a broken shortcut.
   public func entities(for identifiers: [String]) async throws -> [AccountEntity] {
-    let linked = try await SharedAccountService.shared.scriptableAccounts()
-    return identifiers.compactMap { identifier in
-      linked.first { $0.accountID.rawValue == identifier }.map(AccountEntity.init)
-    }
+    let linked = try await Self.linkedEntities()
+    return identifiers.compactMap { identifier in linked.first { $0.id == identifier } }
   }
 
-  /// The accounts whose name or email address contains `string`, so somebody
+  /// The accounts whose label or email address contains `string`, so somebody
   /// can type an address rather than reach for the picker.
   public func entities(matching string: String) async throws -> [AccountEntity] {
-    try await SharedAccountService.shared.scriptableAccounts()
-      .filter {
-        $0.displayName.localizedStandardContains(string)
-          || $0.email.localizedStandardContains(string)
-      }
-      .map(AccountEntity.init)
+    try await Self.linkedEntities().filter {
+      $0.label.localizedStandardContains(string) || $0.email.localizedStandardContains(string)
+    }
   }
 
   /// Every account a shortcut may act as.
@@ -77,6 +82,6 @@ public struct AccountEntityQuery: EntityQuery, EntityStringQuery {
   /// saying so. Leaving the parameter empty is what keeps “the only account,
   /// unless you say otherwise” a question asked afresh every run.
   public func suggestedEntities() async throws -> [AccountEntity] {
-    try await SharedAccountService.shared.scriptableAccounts().map(AccountEntity.init)
+    try await Self.linkedEntities()
   }
 }

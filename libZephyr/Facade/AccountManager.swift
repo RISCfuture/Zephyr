@@ -153,6 +153,23 @@ public actor AccountManager {
     }
   }
 
+  /**
+   Gives a linked account a name of the user's choosing, or takes it away.
+
+   - Parameters:
+     - label: The name to show for the account, taken as
+       ``AccountConfiguration/setCustomLabel(_:)`` takes it.
+     - account: The account to name.
+   - Returns: The configuration as stored.
+   */
+  @discardableResult
+  public func setCustomLabel(
+    _ label: String?,
+    for account: AccountIdentifier
+  ) async throws -> AccountConfiguration {
+    try await registry.update(account) { $0.setCustomLabel(label) }
+  }
+
   /// Opens a session for a linked account.
   public func session(for account: AccountIdentifier) async throws -> AccountSession {
     guard let refreshToken = try tokenStore.refreshToken(for: account) else {
@@ -180,20 +197,27 @@ public actor AccountManager {
     // overwrite the token, or the link date, of the account that approved it.
     try await confirm(account, satisfies: intent)
 
-    try tokenStore.store(refreshToken: result.refreshToken, for: account.accountID)
-    let configuration = AccountConfiguration(
-      accountID: account.accountID,
-      email: account.email,
-      displayName: account.displayName,
-      root: account.rootInfo
-    )
-    try await registry.register(configuration)
+    let configuration = try await record(account, refreshToken: result.refreshToken)
     return AccountSession(
       configuration: configuration,
       refreshToken: result.refreshToken,
       environment: environment,
       registry: registry
     )
+  }
+
+  /**
+   Stores the token and configuration of an account that approved a link.
+
+   What Dropbox reports replaces the stored name, email address, and team; a
+   label the user gave the account is kept.
+   */
+  func record(_ account: FullAccount, refreshToken: String) async throws -> AccountConfiguration {
+    try tokenStore.store(refreshToken: refreshToken, for: account.accountID)
+    var configuration = AccountConfiguration(account)
+    configuration.customLabel = await customLabelOfRecord(for: account.accountID)
+    try await registry.register(configuration)
+    return configuration
   }
 
   /**
@@ -210,15 +234,51 @@ public actor AccountManager {
         return
       case .newAccount:
         guard try await !isAlreadyLinked(account.accountID) else {
-          throw LinkRefusal.alreadyLinked(email: account.email)
+          throw LinkRefusal.alreadyLinked(account: await labels(alongside: account).approved)
         }
       case let .repairing(expected):
         guard account.accountID != expected else { return }
+        let labels = await labels(alongside: account)
         throw LinkRefusal.notTheAccountBeingRepaired(
-          approved: account.email,
-          repairing: await emailOfRecord(for: expected)
+          approved: labels.approved,
+          // An unreadable configuration is the very thing a relink repairs,
+          // so an account without one is named by its identifier.
+          repairing: labels.linked[expected] ?? expected.rawValue
         )
     }
+  }
+
+  /**
+   The labels of the linked accounts and of one that has just approved a
+   link, chosen together so that two accounts sharing a name or an email
+   address are told apart in what Zephyr says about them.
+   */
+  private func labels(
+    alongside approved: FullAccount
+  ) async -> (approved: String, linked: [AccountIdentifier: String]) {
+    var configurations = await readableConfigurations()
+    if !configurations.contains(where: { $0.accountID == approved.accountID }) {
+      configurations.append(AccountConfiguration(approved))
+    }
+    let labels = configurations.labels()
+    return (labels[approved.accountID, default: approved.displayName], labels)
+  }
+
+  /// The name Zephyr shows for each linked account whose configuration loads;
+  /// see ``Swift/Collection/labels()``.
+  public func labels() async -> [AccountIdentifier: String] {
+    await readableConfigurations().labels()
+  }
+
+  /// The configurations of the linked accounts, leaving out any that won't load.
+  private func readableConfigurations() async -> [AccountConfiguration] {
+    var configurations: [AccountConfiguration] = []
+    for account in (try? await registry.linkedAccounts()) ?? [] {
+      if let configuration = try? await registry.configuration(for: account) {
+        configurations.append(configuration)
+      }
+    }
+    return configurations
   }
 
   /**
@@ -234,10 +294,10 @@ public actor AccountManager {
     return try tokenStore.refreshToken(for: account) != nil
   }
 
-  /// How to name the account a repair was for. Its configuration is the very
-  /// thing a relink repairs, so an unreadable one falls back to the identifier.
-  private func emailOfRecord(for account: AccountIdentifier) async -> String {
-    (try? await registry.configuration(for: account))?.email ?? account.rawValue
+  /// The label the user gave an account an earlier link registered, which a
+  /// relink must not take away.
+  private func customLabelOfRecord(for account: AccountIdentifier) async -> String? {
+    (try? await registry.configuration(for: account))?.customLabel
   }
 }
 

@@ -29,7 +29,7 @@ enum Output {
       let line = row.enumerated()
         .map { index, cell in
           index == row.count - 1
-            ? cell : cell.padding(toLength: widths[index], withPad: " ", startingAt: 0)
+            ? cell : cell + String(repeating: " ", count: widths[index] - cell.count)
         }
         .joined(separator: "  ")
       print(line)

@@ -76,6 +76,29 @@ struct MainScreen {
     }
   }
 
+  /**
+   Renames an account through its row's context menu, typing the new name
+   over the one the field opens with.
+
+   **Rename…** is found by its title, for the reason ``unlinkAccount(accountID:)``
+   gives; the name field is found by its identifier where the alert carries it
+   across, and otherwise as the only field in the sheet.
+   */
+  func renameAccount(accountID: String, to label: String) async {
+    accountRow(accountID: accountID).rightClick()
+    await app.menuItems["Rename…"]
+      .assertExists("Rename command did not appear", timeout: ScaledTimeouts.short)
+      .click()
+    let byIdentifier = app.textFields["accountLabelField"]
+    let field =
+      await byIdentifier.wait(timeout: ScaledTimeouts.short)
+      ? byIdentifier : app.sheets.textFields.firstMatch
+    await field.assertExists("Rename alert did not appear", timeout: ScaledTimeouts.short)
+    field.typeKey("a", modifierFlags: .command)
+    field.typeText(label)
+    app.typeKey(.return, modifierFlags: [])
+  }
+
   /// Closes the accounts window and waits for it to go, so nothing that
   /// follows runs while it is still sliding away.
   func close() async {

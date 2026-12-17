@@ -6,10 +6,23 @@ GitHub release — so a heading is `## <version>`, matching the tag exactly.
 
 ## Unreleased
 
+### Added
+
+- Give an account a name of your own: in the Accounts window, Control-click it
+  and choose Rename. The new name appears in Zephyr, in the menu bar, and in
+  Shortcuts, and in the Finder sidebar once more than one account is linked.
+
 ### Fixed
 
 - In a very large Dropbox, changes now reach Finder in seconds rather than
   minutes, and so does keeping a folder downloaded.
+- Dropbox now lets one email address sign in to more than one account, such as
+  a personal Dropbox and a team’s. Zephyr can link all of them: each gets its
+  own place in the Finder sidebar, and accounts that share a name are labeled
+  with their team, or as Personal, so you can tell them apart.
+- With more than one account linked, the Finder sidebar no longer says
+  “Zephyr” twice in each account’s row, so the part that tells the accounts
+  apart is no longer cut off.
 
 ## 2.0.2
 

@@ -51,13 +51,16 @@ struct RestoreRevisionIntent: AppIntent {
     )
     let restored = try await withIntentFailures {
       let service = SharedAccountService.shared
-      let configuration = try await service.configuration(for: item.id.account)
       let metadata = try await service.restore(
         try DropboxPath(userTyped: item.path),
         to: try FileRevision(validating: revision),
         in: item.id.account
       )
-      return DropboxItemEntity(metadata, in: configuration)
+      return DropboxItemEntity(
+        metadata,
+        in: item.id.account,
+        labeled: try await service.label(of: item.id.account)
+      )
     }
     return .result(
       value: restored,

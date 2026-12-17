@@ -28,13 +28,15 @@ enum DomainManager {
   ]
 
   /// Adds domains for newly linked accounts, removes domains whose account is
-  /// gone, and re-registers domains an older build left settings on.
+  /// gone, re-registers domains an older build left settings on, and renames
+  /// domains whose name no longer matches their account.
   @concurrent
   static func reconcile(with configurations: [AccountConfiguration]) async throws {
     try await migrateDomainRegistrations(in: try await NSFileProviderManager.domains())
     let existing = try await NSFileProviderManager.domains()
     try await addMissingDomains(for: configurations, existing: existing)
     try await removeOrphanedDomains(in: existing, linked: configurations)
+    try await renameOutdatedDomains(for: configurations)
   }
 
   /// Removes the domain for one account, succeeding when none is registered.
@@ -112,9 +114,12 @@ enum DomainManager {
     // Sampled before the first domain joins, because a domain that joins
     // connected is itself an answer to this question.
     let joinsPausedSyncing = await DomainConnection.areAllDisconnected()
+    var takenNames = existing.map(\.displayName)
     for configuration in missing {
-      try await add(domain(for: configuration), disconnected: joinsPausedSyncing)
+      let name = configuration.sidebarName(avoiding: takenNames)
+      try await add(domain(for: configuration, named: name), disconnected: joinsPausedSyncing)
       stampRegistrationVersion(of: configuration.accountID)
+      takenNames.append(name)
     }
   }
 
@@ -157,24 +162,91 @@ enum DomainManager {
     try? AccountIdentifier(providerDomainIdentifier: domain.identifier.rawValue)
   }
 
-  private static func domain(for configuration: AccountConfiguration) -> NSFileProviderDomain {
+  /// A domain for the account, registered under `name`.
+  private static func domain(
+    for configuration: AccountConfiguration,
+    named name: String
+  ) -> NSFileProviderDomain {
     let domain = NSFileProviderDomain(
       identifier: NSFileProviderDomainIdentifier(
         rawValue: configuration.accountID.providerDomainIdentifier
       ),
-      // This is the Finder sidebar's label for the account. It names Zephyr,
-      // not Dropbox: the row is what Zephyr serves, and a location that says
-      // only "Dropbox" reads as the official client's.
-      //
-      // Only a domain being registered for the first time takes this name. A
-      // domain that already exists keeps the label it was created with, because
-      // the only way to relabel one is to remove and re-add it — see
-      // ``currentRegistrationVersion`` for what that costs.
-      displayName: String(localized: "Zephyr (\(configuration.email))", bundle: #bundle)
+      displayName: name
     )
     // Dropbox has no trash API; deletes fall back to revision history.
     domain.supportsSyncingTrash = false
     return domain
+  }
+}
+
+// MARK: Renaming
+
+extension DomainManager {
+  /**
+   The name the account's Finder location would take if it were renamed now,
+   or `nil` when it already has that name or has no location to rename.
+
+   A location keeps the name it was registered under until it is renamed, so
+   this differs from the current name once the user relabels the account.
+   */
+  @concurrent
+  private static func pendingSidebarName(for configuration: AccountConfiguration) async -> String? {
+    guard let domains = try? await NSFileProviderManager.domains(),
+      let current = domains.first(where: { belongs($0, to: configuration.accountID) })
+    else { return nil }
+    let proposed = configuration.sidebarName(
+      avoiding: domains.filter { $0 !== current }.map(\.displayName)
+    )
+    return proposed == current.displayName ? nil : proposed
+  }
+
+  /**
+   Gives the account's Finder location the name ``pendingSidebarName(for:)``
+   proposes.
+
+   Registering a domain again under its own identifier updates the domain in
+   place, as it does to reconnect one. That registration also says the domain
+   is connected, so a domain that was paused is paused again afterward.
+   */
+  private static func renameDomain(for configuration: AccountConfiguration) async throws {
+    guard let name = await pendingSidebarName(for: configuration),
+      let current = try await domain(for: configuration.accountID)
+    else { return }
+    try await add(domain(for: configuration, named: name), disconnected: current.isDisconnected)
+  }
+
+  /**
+   Renames every domain ``pendingSidebarName(for:)`` has a new name for.
+
+   Relabeling one account can free the name another account's domain was kept
+   from taking, and a rename that failed leaves its domain behind, so every
+   account's domain is checked, not only the one that changed. A domain whose
+   new name another location still holds, as it can while that location is
+   itself being renamed, keeps its current name until a later pass.
+   */
+  @concurrent
+  static func renameOutdatedDomains(
+    for configurations: [AccountConfiguration]
+  ) async throws {
+    for configuration in configurations {
+      do {
+        try await renameDomain(for: configuration)
+      } catch let error where isNameCollision(error) {
+        continue
+      }
+    }
+  }
+
+  private static func isNameCollision(_ error: any Error) -> Bool {
+    (error as? CocoaError)?.code == .fileWriteFileExists
+      || (error as? NSFileProviderError)?.code == .filenameCollision
+  }
+
+  private static func belongs(
+    _ domain: NSFileProviderDomain,
+    to account: AccountIdentifier
+  ) -> Bool {
+    domain.identifier.rawValue == account.providerDomainIdentifier
   }
 }
 

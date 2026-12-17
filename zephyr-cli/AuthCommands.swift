@@ -23,6 +23,7 @@ struct AuthCommand: AsyncParsableCommand {
         let accounts = try await manager.linkedAccounts()
         let authenticatable = Set(try await manager.authenticatableAccounts())
         let orphans = try await manager.orphanedTokenAccounts()
+        let labels = await manager.labels()
 
         var entries: [Entry] = []
         for account in accounts {
@@ -30,6 +31,7 @@ struct AuthCommand: AsyncParsableCommand {
             Entry(
               account: account,
               configuration: try? await manager.configuration(for: account),
+              label: labels[account],
               authenticated: authenticatable.contains(account)
             )
           )
@@ -44,8 +46,13 @@ struct AuthCommand: AsyncParsableCommand {
           print("No accounts are linked. Run “zephyr auth link” to add one.")
         } else {
           Output.table(
-            [["ACCOUNT", "DROPBOX ID", "AUTH"]]
-              + entries.map { [$0.email ?? Output.missing, $0.accountID, $0.condition] }
+            [["NAME", "ACCOUNT", "DROPBOX ID", "AUTH"]]
+              + entries.map {
+                [
+                  $0.label ?? Output.missing, $0.email ?? Output.missing, $0.accountID,
+                  $0.condition
+                ]
+              }
           )
         }
 
@@ -71,6 +78,10 @@ struct AuthCommand: AsyncParsableCommand {
       /// `nil` when the account's configuration could not be read.
       let email: String?
 
+      /// The name Zephyr shows for the account; `nil` when its configuration
+      /// could not be read.
+      let label: String?
+
       let authenticated: Bool
 
       /// Whether the account's configuration file could be read at all.
@@ -85,10 +96,12 @@ struct AuthCommand: AsyncParsableCommand {
       init(
         account: AccountIdentifier,
         configuration: AccountConfiguration?,
+        label: String?,
         authenticated: Bool
       ) {
         accountID = account.rawValue
         email = configuration?.email
+        self.label = label
         configurationReadable = configuration != nil
         self.authenticated = authenticated
       }
@@ -217,12 +230,13 @@ struct AuthCommand: AsyncParsableCommand {
     func run() async {
       await CLI.run {
         let session = try await CLI.session(account: account)
+        let name = try await CLI.name(of: session)
         let question = """
-          Unlink \(session.configuration.email)? This revokes access and deletes local state.
+          Unlink \(name)? This revokes access and deletes local state.
           """
         guard try CLI.confirm(question, assumeYes: assumeYes) else { return }
         try await CLI.accountManager().unlink(session.accountID)
-        print("Unlinked \(session.configuration.email).")
+        print("Unlinked \(name).")
       }
     }
   }

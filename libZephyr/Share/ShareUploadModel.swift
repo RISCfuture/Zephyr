@@ -22,7 +22,12 @@ public final class ShareUploadModel {
   static let maximumRecentFolders = 5
 
   /// The linked accounts the extension can upload with.
-  public private(set) var accounts: [AccountConfiguration] = []
+  public private(set) var accounts: [AccountConfiguration] = [] {
+    didSet { accountLabels = accounts.labels() }
+  }
+
+  /// The name the picker shows for each account in ``accounts``.
+  public private(set) var accountLabels: [AccountIdentifier: String] = [:]
   /// The account uploads go to.
   public var selectedAccountID: AccountIdentifier? {
     didSet {

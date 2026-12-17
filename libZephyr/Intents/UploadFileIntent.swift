@@ -76,7 +76,6 @@ struct UploadFileIntent: AppIntent {
       guard let accountID = try IntentAccounts.resolve(account, among: linked) else {
         throw $account.needsValueError(IntentAccounts.accountPrompt)
       }
-      let configuration = try await service.configuration(for: accountID)
       let destination = try DropboxPath(userTyped: folder).appending(file.filename)
       let metadata = try await Self.withLocalCopy(of: file) { localURL in
         try await service.upload(
@@ -86,7 +85,11 @@ struct UploadFileIntent: AppIntent {
           in: accountID
         )
       }
-      return DropboxItemEntity(metadata, in: configuration)
+      return DropboxItemEntity(
+        metadata,
+        in: accountID,
+        labeled: try await service.label(of: accountID)
+      )
     }
     return .result(
       value: uploaded,

@@ -355,8 +355,8 @@ struct RebuildIndexCommand: AsyncParsableCommand {
     await CLI.run {
       let session = try await CLI.session(account: accountOptions.account)
       let question = """
-        Rebuild the index for \(session.configuration.email)? This discards the record of synced \
-        changes, which Dropbox cannot replay.
+        Rebuild the index for \(try await CLI.name(of: session))? This discards the record of \
+        synced changes, which Dropbox cannot replay.
         """
       guard try CLI.confirm(question, assumeYes: assumeYes) else { return }
       print("Rebuilding index…")

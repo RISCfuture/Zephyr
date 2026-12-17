@@ -52,9 +52,13 @@ public actor SharedAccountService {
     for account in try await manager.authenticatableAccounts() {
       configurations.append(try await manager.configuration(for: account))
     }
-    return configurations.sorted {
-      $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
-    }
+    return configurations.sortedByLabel()
+  }
+
+  /// The name a shortcut shows for a linked account; see ``Swift/Collection/labels()``.
+  func label(of account: AccountIdentifier) async throws -> String {
+    let configuration = try await configuration(for: account)
+    return try await scriptableAccounts().labels()[account] ?? configuration.displayName
   }
 
   func configuration(

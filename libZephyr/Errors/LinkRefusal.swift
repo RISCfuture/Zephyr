@@ -13,10 +13,11 @@ import Foundation
  linked goes on syncing.
  */
 enum LinkRefusal: AuthError, Equatable {
-  /// The account that approved is linked already.
-  case alreadyLinked(email: String)
+  /// The account that approved, named by its label, is linked already.
+  case alreadyLinked(account: String)
 
-  /// The account that approved is not the one the link was repairing.
+  /// The account that approved is not the one the link was repairing; both
+  /// are named by their labels.
   case notTheAccountBeingRepaired(approved: String, repairing: String)
 }
 
@@ -27,8 +28,8 @@ extension LinkRefusal: LocalizedError {
 
   var failureReason: String? {
     switch self {
-      case let .alreadyLinked(email):
-        String(localized: "“\(email)” is already linked to Zephyr.", bundle: #bundle)
+      case let .alreadyLinked(account):
+        String(localized: "“\(account)” is already linked to Zephyr.", bundle: #bundle)
       case let .notTheAccountBeingRepaired(approved, repairing):
         String(
           localized: "You approved “\(approved)”, but this repairs “\(repairing)”.",

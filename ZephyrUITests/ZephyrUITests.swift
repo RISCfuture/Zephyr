@@ -22,12 +22,17 @@ struct ZephyrUITests {
   private static let windowSizes = ["Zephyr": CGSize(width: 560, height: 160)]
 
   @Test
-  func `Sample accounts list and unlink flow`() async {
+  func `Sample accounts list, rename, and unlink flow`() async {
     let screen = await MainScreen.launch(sampleAccounts: true)
 
     await screen.accountRow(accountID: "dbid:preview-personal").assertExists()
     await screen.accountRow(accountID: "dbid:preview-work").assertExists()
     screen.attachScreenshot(named: "accounts-list")
+
+    await screen.renameAccount(accountID: "dbid:preview-work", to: "Acme")
+    let renamed = await screen.accountRow(accountID: "dbid:preview-work")
+      .waitFor(NSPredicate(format: "value == %@", "Acme"))
+    #expect(renamed, "The work account's row did not take its new name")
 
     await screen.unlinkAccount(accountID: "dbid:preview-personal")
 

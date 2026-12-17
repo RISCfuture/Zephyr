@@ -36,10 +36,9 @@ public struct SyncStatusIntent: AppIntent {
       guard let accountID = try IntentAccounts.resolve(account, among: linked) else {
         throw $account.needsValueError(IntentAccounts.accountPrompt)
       }
-      let configuration = try await service.configuration(for: accountID)
       return SyncStatusEntity(
         try await service.syncStatus(of: accountID),
-        accountName: configuration.displayName
+        accountName: try await service.label(of: accountID)
       )
     }
     return .result(value: entity, dialog: entity.summary)

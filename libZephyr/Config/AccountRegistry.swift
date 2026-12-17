@@ -73,14 +73,12 @@ actor AccountRegistry {
     return updated
   }
 
-  /// Records the path root `users/get_current_account` reports, which changes
-  /// when the member joins or leaves a team.
+  /// Records what `users/get_current_account` reports about an account: its
+  /// path root, which changes when the member joins or leaves a team, and the
+  /// name, email address, and team it goes by.
   @discardableResult
-  func updateRoot(
-    _ root: RootInfo,
-    for account: AccountIdentifier
-  ) throws -> AccountConfiguration {
-    try update(account) { $0.adoptRoot(root) }
+  func refresh(from details: FullAccount) throws -> AccountConfiguration {
+    try update(details.accountID) { $0.adopt(details) }
   }
 
   /// Removes an account's registration and its entire state directory.

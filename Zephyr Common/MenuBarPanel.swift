@@ -274,12 +274,12 @@ private struct AccountsView: View {
         dismiss()
       } label: {
         AccountReadoutView(
-          account: account,
+          label: model.label(of: account),
           status: model.accountStatuses[account.accountID],
           activity: model.activity(for: account.accountID, asOf: asOf)
         )
       }
-      .help(Text("Open “\(account.displayName)” in Finder", bundle: #bundle))
+      .help(Text("Open “\(model.label(of: account))” in Finder", bundle: #bundle))
       AccountAttentionView(
         account: account.accountID,
         status: model.accountStatuses[account.accountID]
@@ -344,14 +344,14 @@ private struct AccountAttentionView: View {
 /// One account as a gauge: who it is and what it's doing on the left, its
 /// counts as instrument readouts on the right.
 private struct AccountReadoutView: View {
-  let account: AccountConfiguration
+  let label: String
   let status: AppModel.AccountStatus?
   let activity: SyncActivity
 
   var body: some View {
     HStack(alignment: .top) {
       VStack(alignment: .leading, spacing: Metrics.tight) {
-        Text(account.displayName)
+        Text(label)
           .lineLimit(1)
         AccountStatusLineView(status: status, activity: activity)
           .font(.caption)

@@ -220,7 +220,8 @@ private struct AccountPicker: View {
       selection: $model.selectedAccountID
     ) {
       ForEach(model.accounts, id: \.accountID) { account in
-        Text(account.displayName).tag(Optional(account.accountID))
+        Text(model.accountLabels[account.accountID, default: account.displayName])
+          .tag(Optional(account.accountID))
       }
     }
     .controlSize(.small)

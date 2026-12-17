@@ -348,9 +348,8 @@ private struct IgnoredItemsSection: View {
       } else {
         ForEach(model.accounts, id: \.accountID) { account in
           IgnoredAccountItemsView(
-            account: account,
             items: itemsByAccount[account.accountID] ?? [],
-            namesAccount: model.accounts.count > 1,
+            accountLabel: model.accounts.count > 1 ? model.label(of: account) : nil,
             resume: { item in await resume(item, in: account.accountID) }
           )
         }
@@ -384,15 +383,14 @@ private struct IgnoredItemsSection: View {
 
 /// One account's ignored items, named only when more than one account is linked.
 private struct IgnoredAccountItemsView: View {
-  let account: AccountConfiguration
   let items: [IndexEntryRecord]
-  let namesAccount: Bool
+  let accountLabel: String?
   let resume: (IndexEntryRecord) async -> Void
 
   var body: some View {
     if !items.isEmpty {
-      if namesAccount {
-        Text(account.displayName)
+      if let accountLabel {
+        Text(accountLabel)
       }
       ForEach(items, id: \.dbxID) { item in
         LabeledContent {
@@ -430,9 +428,8 @@ private struct KeepDownloadedItemsSection: View {
       } else {
         ForEach(model.accounts, id: \.accountID) { account in
           KeepDownloadedAccountItemsView(
-            account: account,
             items: itemsByAccount[account.accountID] ?? [],
-            namesAccount: model.accounts.count > 1,
+            accountLabel: model.accounts.count > 1 ? model.label(of: account) : nil,
             stopKeeping: { item in await stopKeeping(item, in: account.accountID) }
           )
         }
@@ -470,15 +467,14 @@ private struct KeepDownloadedItemsSection: View {
 
 /// One account's kept items, named only when more than one account is linked.
 private struct KeepDownloadedAccountItemsView: View {
-  let account: AccountConfiguration
   let items: [IndexEntryRecord]
-  let namesAccount: Bool
+  let accountLabel: String?
   let stopKeeping: (IndexEntryRecord) async -> Void
 
   var body: some View {
     if !items.isEmpty {
-      if namesAccount {
-        Text(account.displayName)
+      if let accountLabel {
+        Text(accountLabel)
       }
       ForEach(items, id: \.dbxID) { item in
         LabeledContent {

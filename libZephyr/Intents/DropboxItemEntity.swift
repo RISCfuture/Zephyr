@@ -49,14 +49,18 @@ public struct DropboxItemEntity: AppEntity {
   }
 
   /// Describes an item the index holds.
-  public init(_ record: IndexEntryRecord, in account: AccountConfiguration) {
-    id = DropboxItemID(account: account.accountID, item: record.dbxID)
+  public init(
+    _ record: IndexEntryRecord,
+    in account: AccountIdentifier,
+    labeled accountName: String
+  ) {
+    id = DropboxItemID(account: account, item: record.dbxID)
     name = record.name
     path = record.pathCased.displayPath
     isFolder = record.itemType == .folder
     size = record.size.map { Measurement(value: Double($0), unit: .bytes) }
     modificationDate = record.serverModified ?? record.clientModified
-    accountName = account.displayName
+    self.accountName = accountName
   }
 
   /**
@@ -66,13 +70,17 @@ public struct DropboxItemEntity: AppEntity {
    change feed reaches it seconds later — so the intent that made it describes
    it from what Dropbox said rather than waiting for the index to catch up.
    */
-  public init(_ metadata: FileMetadata, in account: AccountConfiguration) {
-    id = DropboxItemID(account: account.accountID, item: metadata.id)
+  public init(
+    _ metadata: FileMetadata,
+    in account: AccountIdentifier,
+    labeled accountName: String
+  ) {
+    id = DropboxItemID(account: account, item: metadata.id)
     name = metadata.name
     path = metadata.pathDisplay?.displayPath ?? metadata.name
     isFolder = false
     size = Measurement(value: Double(metadata.size), unit: .bytes)
     modificationDate = metadata.serverModified
-    accountName = account.displayName
+    self.accountName = accountName
   }
 }

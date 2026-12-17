@@ -153,16 +153,24 @@ enum CLI {
     Bundle(for: SyncIndexStore.self).object(forInfoDictionaryKey: key) as? String
   }
 
-  /// The accounts a `--account` message should offer, each with its email.
+  /// How a prompt names a session's account: its label and its email address.
+  static func name(of session: AccountSession) async throws -> String {
+    let configuration = session.configuration
+    let label = try await accountManager().labels()[session.accountID]
+    return "\(label ?? configuration.displayName) <\(configuration.email)>"
+  }
+
+  /// The accounts a `--account` message should offer, each with its label and email.
   private static func choices(
     among accounts: [AccountIdentifier],
     from manager: AccountManager
   ) async throws -> String {
+    let labels = await manager.labels()
     var described: [String] = []
     for account in accounts {
-      described.append(
-        "\(account.rawValue) (\(try await manager.configuration(for: account).email))"
-      )
+      let configuration = try await manager.configuration(for: account)
+      let label = labels[account, default: configuration.displayName]
+      described.append("\(account.rawValue) (\(label) <\(configuration.email)>)")
     }
     return described.joined(separator: ", ")
   }

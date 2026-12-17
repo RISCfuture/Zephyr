@@ -15,7 +15,10 @@ struct `Choosing an account for a shortcut` {
   func `A named account wins even when several are linked`() throws {
     let first = try shareAccount("First", id: Self.firstID)
     let second = try shareAccount("Second", id: Self.secondID)
-    let resolved = try IntentAccounts.resolve(AccountEntity(second), among: [first, second])
+    let resolved = try IntentAccounts.resolve(
+      AccountEntity(second, label: "Second"),
+      among: [first, second]
+    )
     #expect(resolved == second.accountID)
   }
 

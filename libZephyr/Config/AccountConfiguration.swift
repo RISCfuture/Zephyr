@@ -42,7 +42,7 @@ public struct AccountConfiguration: Sendable, Equatable, Codable {
 
    Dropbox invalidates it when the member joins or leaves a team, so it is
    re-resolved from `users/get_current_account` and written back through
-   `AccountRegistry.updateRoot(_:for:)`.
+   `AccountRegistry.refresh(from:)`.
    */
   public var rootNamespaceID: NamespaceIdentifier
 
@@ -51,6 +51,14 @@ public struct AccountConfiguration: Sendable, Equatable, Codable {
 
   /// The member's home folder inside the team space; `nil` for a personal root.
   public var teamHome: TeamHome?
+
+  /// The name of the Dropbox Business team the account belongs to; `nil` for
+  /// an account on no team.
+  public var teamName: String?
+
+  /// The name the user gave the account, which Zephyr shows in place of the
+  /// one it chooses; `nil` when the user has given none.
+  public var customLabel: String?
 
   /// When the account was linked.
   public let linkedAt: Date
@@ -62,6 +70,8 @@ public struct AccountConfiguration: Sendable, Equatable, Codable {
     rootNamespaceID: NamespaceIdentifier,
     rootType: AccountRootType = .personal,
     teamHome: TeamHome? = nil,
+    teamName: String? = nil,
+    customLabel: String? = nil,
     linkedAt: Date = Date()
   ) {
     self.accountID = accountID
@@ -70,6 +80,8 @@ public struct AccountConfiguration: Sendable, Equatable, Codable {
     self.rootNamespaceID = rootNamespaceID
     self.rootType = rootType
     self.teamHome = teamHome
+    self.teamName = teamName
+    self.customLabel = customLabel
     self.linkedAt = linkedAt
   }
 
@@ -79,6 +91,7 @@ public struct AccountConfiguration: Sendable, Equatable, Codable {
     email: String,
     displayName: String,
     root: RootInfo,
+    teamName: String? = nil,
     linkedAt: Date = Date()
   ) {
     self.init(
@@ -88,6 +101,19 @@ public struct AccountConfiguration: Sendable, Equatable, Codable {
       rootNamespaceID: root.rootNamespaceID,
       rootType: root.configuredType,
       teamHome: root.configuredTeamHome,
+      teamName: teamName,
+      linkedAt: linkedAt
+    )
+  }
+
+  /// Creates a configuration for an account `users/get_current_account` describes.
+  public init(_ account: FullAccount, linkedAt: Date = Date()) {
+    self.init(
+      accountID: account.accountID,
+      email: account.email,
+      displayName: account.displayName,
+      root: account.rootInfo,
+      teamName: account.team?.name,
       linkedAt: linkedAt
     )
   }
@@ -102,6 +128,21 @@ public struct AccountConfiguration: Sendable, Equatable, Codable {
     // Settings that postdate a stored configuration decode as their defaults.
     rootType = try container.decodeIfPresent(AccountRootType.self, forKey: .rootType) ?? .personal
     teamHome = try container.decodeIfPresent(TeamHome.self, forKey: .teamHome)
+    teamName = try container.decodeIfPresent(String.self, forKey: .teamName)
+    customLabel = try container.decodeIfPresent(String.self, forKey: .customLabel)
+  }
+
+  /**
+   Adopts the account details `users/get_current_account` reports: the path
+   root, which changes when the member joins or leaves a team, and the
+   account's email address, name, and team, which change when the user
+   edits them on Dropbox. The user's own label is kept.
+   */
+  public mutating func adopt(_ account: FullAccount) {
+    email = account.email
+    displayName = account.displayName
+    teamName = account.team?.name
+    adoptRoot(account.rootInfo)
   }
 
   /// Adopts the path root `users/get_current_account` reports, which changes
@@ -127,7 +168,8 @@ public struct AccountConfiguration: Sendable, Equatable, Codable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case accountID, email, displayName, rootNamespaceID, rootType, teamHome, linkedAt
+    case accountID, email, displayName, rootNamespaceID, rootType, teamHome, teamName,
+      customLabel, linkedAt
   }
 }
 

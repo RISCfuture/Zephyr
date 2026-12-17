@@ -51,9 +51,7 @@ public actor LiveShareUploadService: ShareUploadService {
     for account in try await manager.authenticatableAccounts() {
       configurations.append(try await manager.configuration(for: account))
     }
-    return configurations.sorted {
-      $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
-    }
+    return configurations.sortedByLabel()
   }
 
   public func knownFolders(for account: AccountIdentifier) async throws -> [DropboxPath] {

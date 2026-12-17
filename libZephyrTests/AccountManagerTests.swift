@@ -240,7 +240,7 @@ struct `Which account may complete a link` {
 
     // Dropbox approves as whoever the browser is signed in as, so pressing +
     // and approving again is the ordinary way a second account fails to be one.
-    await #expect(throws: LinkRefusal.alreadyLinked(email: "franz@example.com")) {
+    await #expect(throws: LinkRefusal.alreadyLinked(account: "Franz Ferdinand")) {
       try await manager.confirm(
         try authorized(personalID, email: "franz@example.com"),
         satisfies: .newAccount
@@ -270,7 +270,9 @@ struct `Which account may complete a link` {
   }
 
   @Test
-  func `A repair refuses any account but the one it is repairing, naming both`() async throws {
+  func `A repair refuses any account but the one it is repairing, telling the two apart`()
+    async throws
+  {
     let fixture = try AccountFixture.make()
     defer { fixture.tearDown() }
     let personal = try account(personalID, email: "franz@example.com")
@@ -285,8 +287,8 @@ struct `Which account may complete a link` {
     // otherwise overwrite the personal token and report the work one repaired.
     await #expect(
       throws: LinkRefusal.notTheAccountBeingRepaired(
-        approved: "franz@example.com",
-        repairing: "franz@acme.com"
+        approved: "Franz Ferdinand (franz@example.com)",
+        repairing: "Franz Ferdinand (franz@acme.com)"
       )
     ) {
       try await manager.confirm(
@@ -312,7 +314,7 @@ struct `Which account may complete a link` {
     // affordances repairs, so it must not leave the refusal with nothing to say.
     await #expect(
       throws: LinkRefusal.notTheAccountBeingRepaired(
-        approved: "franz@example.com",
+        approved: "Franz Ferdinand",
         repairing: workID
       )
     ) {
@@ -339,5 +341,30 @@ struct `Which account may complete a link` {
       try authorized(personalID, email: "franz@example.com"),
       satisfies: .anyAccount
     )
+  }
+}
+
+@Suite
+struct `Recording an approved link` {
+  @Test
+  func `A relink keeps the account's name of the user's choosing and takes the rest from Dropbox`()
+    async throws
+  {
+    let fixture = try AccountFixture.make()
+    defer { fixture.tearDown() }
+    var personal = try account(personalID, email: "franz@example.com", displayName: "Franz")
+    personal.setCustomLabel("Home")
+    try await fixture.register(personal)
+    let manager = fixture.manager(tokenStore: StubTokenStore())
+
+    _ = try await manager.record(
+      try authorized(personalID, email: "franz@example.org"),
+      refreshToken: "refresh"
+    )
+
+    let stored = try await fixture.registry.configuration(for: personal.accountID)
+    #expect(stored.customLabel == "Home")
+    #expect(stored.email == "franz@example.org")
+    #expect(stored.displayName == "Franz Ferdinand")
   }
 }

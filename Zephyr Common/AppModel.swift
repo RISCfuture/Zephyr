@@ -204,8 +204,13 @@ final class AppModel {
   /// The unified-logging subsystem every Zephyr process logs under.
   nonisolated private static let logSubsystemPrefix = "codes.tim.Zephyr"
 
-  /// The configurations of the accounts this app can authenticate, sorted by display name.
-  var accounts: [AccountConfiguration] = []
+  /// The configurations of the accounts this app can authenticate, sorted by label.
+  var accounts: [AccountConfiguration] = [] {
+    didSet { accountLabels = accounts.labels() }
+  }
+
+  /// The name every surface shows for each account in ``accounts``.
+  private(set) var accountLabels: [AccountIdentifier: String] = [:]
 
   /// The notification level and snooze deadline, which every Zephyr process
   /// shares.
@@ -619,6 +624,9 @@ extension AppModel {
   private func refreshAccounts() async -> Bool {
     do {
       accounts = try await authenticatableConfigurations()
+      // The widget names every account, and is drawn from a file rather than
+      // from this model.
+      publishWidgetSnapshot()
       return true
     } catch {
       alertMessage = Self.alertText(for: error)
@@ -637,9 +645,7 @@ extension AppModel {
     let authenticatable = try await manager.authenticatableAccounts()
     let loaded = await loadedConfigurations(of: authenticatable)
     unreadableAccounts = authenticatable.filter { loaded[$0] == nil }
-    return loaded.values.sorted {
-      $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
-    }
+    return loaded.values.sortedByLabel()
   }
 
   /// Every configuration that loads, keyed by the account it belongs to; an
@@ -745,6 +751,42 @@ extension AppModel {
       alertMessage = Self.alertText(for: error)
     }
     await refreshLinkedState()
+  }
+}
+
+// MARK: Account labels
+
+extension AppModel {
+  /// The name to show for a linked account.
+  func label(of account: AccountConfiguration) -> String {
+    accountLabels[account.accountID, default: account.displayName]
+  }
+
+  /**
+   Names an account as the user asked, or restores the name Zephyr chooses,
+   and renames its Finder location to match.
+
+   - Parameters:
+     - account: The account to rename.
+     - label: The new name; `nil` or blank restores the chosen one.
+   */
+  func rename(_ account: AccountIdentifier, to label: String?) async {
+    if usesSampleAccounts {
+      renameSampleAccount(account, to: label)
+      return
+    }
+    do {
+      try await manager.setCustomLabel(label, for: account)
+      guard await refreshAccounts() else { return }
+      try await DomainManager.renameOutdatedDomains(for: accounts)
+    } catch {
+      alertMessage = Self.alertText(for: error)
+    }
+  }
+
+  private func renameSampleAccount(_ account: AccountIdentifier, to label: String?) {
+    guard let index = accounts.firstIndex(where: { $0.accountID == account }) else { return }
+    accounts[index].setCustomLabel(label)
   }
 }
 
@@ -897,7 +939,7 @@ extension AppModel {
       let status = accountStatuses[account.accountID]
       return SyncStatusSnapshot.AccountStatus(
         id: account.accountID.rawValue,
-        displayName: account.displayName,
+        displayName: label(of: account),
         files: status?.files ?? 0,
         folders: status?.folders ?? 0,
         syncErrorCount: status?.syncErrorCount ?? 0,

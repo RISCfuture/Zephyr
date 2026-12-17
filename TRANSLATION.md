@@ -46,6 +46,8 @@ once a term is chosen for a locale, every string, the Help book and the App Stor
 | notification, notifications | an alert Zephyr posts; the System Settings pane | Mitteilung, Mitteilungen | notification, notifications | notificación, notificaciones |
 | snooze (notifications) | silence notifications for a set time | Mitteilungen stummschalten, Stummschaltung, stummgeschaltet bis | masquer les notifications, masquées jusqu’à | silenciar las notificaciones, silenciadas hasta |
 | sync issues | items that couldn't be synced | Synchronisierungsprobleme | problèmes de synchronisation | problemas de sincronización |
+| rename (an account) | give an account a name of the user's own; Finder's “Rename” | umbenennen, Umbenennen … | renommer, Renommer… | renombrar, Renombrar… |
+| personal (account) | a Dropbox account on no team, as opposed to a team's | Privat | Personnel | Personal |
 
 A dash means no term has been decided. Decide it before the first translation batch for that
 locale, write it into this table, and use it from then on. “Finder's term” and “Dropbox's own

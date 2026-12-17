@@ -145,6 +145,8 @@ struct `Account configuration` {
     #expect(configuration.email == "user@example.com")
     #expect(configuration.rootType == .personal)
     #expect(configuration.teamHome == nil)
+    #expect(configuration.teamName == nil)
+    #expect(configuration.customLabel == nil)
   }
 
   @Test
@@ -158,8 +160,10 @@ struct `Account configuration` {
         homeNamespaceID: try Self.namespace("3235641"),
         homePath: "/Franz Ferdinand"
       ),
+      teamName: "Acme, Inc.",
       linkedAt: Self.linkedAt
     )
+    configuration.setCustomLabel("  Work  ")
 
     let encoder = JSONEncoder()
     encoder.dateEncodingStrategy = .iso8601
@@ -168,6 +172,8 @@ struct `Account configuration` {
     #expect(restored.rootType == .team)
     #expect(restored.teamHome?.path == "/Franz Ferdinand")
     #expect(restored.teamHome?.namespaceID.rawValue == "3235641")
+    #expect(restored.teamName == "Acme, Inc.")
+    #expect(restored.customLabel == "Work")
 
     let personalRoot = try Self.namespace("3235641")
     configuration.adoptRoot(
@@ -176,6 +182,83 @@ struct `Account configuration` {
     #expect(configuration.rootNamespaceID == personalRoot)
     #expect(configuration.rootType == .personal)
     #expect(configuration.teamHome == nil)
+  }
+}
+
+@Suite
+struct `Naming linked accounts` {
+  private static func configuration(
+    _ suffix: String,
+    name: String = "Franz Ferdinand",
+    email: String = "franz@example.com",
+    team: String? = nil,
+    label: String? = nil
+  ) throws -> AccountConfiguration {
+    AccountConfiguration(
+      accountID: try AccountIdentifier(validating: "dbid:AAH4f99T0taONIb-\(suffix)"),
+      email: email,
+      displayName: name,
+      rootNamespaceID: try NamespaceIdentifier(validating: "3235641"),
+      rootType: team == nil ? .personal : .team,
+      teamName: team,
+      customLabel: label
+    )
+  }
+
+  @Test
+  func `accounts with different names go by those names`() throws {
+    let personal = try Self.configuration("personal")
+    let other = try Self.configuration("other", name: "Sophie Chotek", email: "sophie@example.com")
+    let labels = [personal, other].labels()
+    #expect(labels[personal.accountID] == "Franz Ferdinand")
+    #expect(labels[other.accountID] == "Sophie Chotek")
+  }
+
+  @Test
+  func `accounts sharing a name are told apart by team, then by email address`() throws {
+    let personal = try Self.configuration("personal")
+    let acme = try Self.configuration("acme", team: "Acme, Inc.")
+    let otherPersonal = try Self.configuration("archive", email: "franz@archive.example.com")
+    let labels = [personal, acme, otherPersonal].labels()
+    #expect(labels[acme.accountID] == "Franz Ferdinand (Acme, Inc.)")
+    #expect(labels[personal.accountID] == "Franz Ferdinand (franz@example.com)")
+    #expect(labels[otherPersonal.accountID] == "Franz Ferdinand (franz@archive.example.com)")
+  }
+
+  @Test
+  func `a label the user chose is kept even when another account is qualified around it`() throws {
+    let named = try Self.configuration("named", label: "Franz Ferdinand")
+    let acme = try Self.configuration("acme", team: "Acme, Inc.")
+    let labels = [named, acme].labels()
+    #expect(labels[named.accountID] == "Franz Ferdinand")
+    #expect(labels[acme.accountID] == "Franz Ferdinand (Acme, Inc.)")
+  }
+
+  @Test
+  func `a Finder location takes the first name no other location has`() throws {
+    let acme = try Self.configuration("acme", team: "Acme, Inc.")
+    #expect(acme.sidebarName(avoiding: []) == "franz@example.com")
+    // The location's folder drops spaces and the volume ignores case, so a
+    // name that differs from a taken one only in those ways clashes too.
+    #expect(
+      acme.sidebarName(avoiding: ["Franz@Example .com"])
+        == "franz@example.com, Acme, Inc."
+    )
+    #expect(
+      acme.sidebarName(
+        avoiding: ["franz@example.com", "franz@example.com, Acme, Inc."]
+      ) == "franz@example.com, Acme, Inc. 2"
+    )
+  }
+
+  @Test
+  func `a Finder location is named for the user's label first`() throws {
+    let named = try Self.configuration("named", label: "Work")
+    #expect(named.sidebarName(avoiding: []) == "Work")
+    #expect(
+      named.sidebarName(avoiding: ["Work"])
+        == "franz@example.com"
+    )
   }
 }
 

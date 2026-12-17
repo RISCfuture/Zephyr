@@ -28,13 +28,17 @@ public struct DropboxItemQuery: EntityStringQuery {
     _ records: (AccountIdentifier) async throws -> [IndexEntryRecord]
   ) async throws -> IntentItemCollection<DropboxItemEntity> {
     var sections: [IntentItemSection<DropboxItemEntity>] = []
-    for configuration in try await SharedAccountService.shared.scriptableAccounts() {
-      let found = try await records(configuration.accountID)
+    let accounts = try await SharedAccountService.shared.scriptableAccounts()
+    let labels = accounts.labels()
+    for configuration in accounts {
+      let account = configuration.accountID
+      let found = try await records(account)
       guard !found.isEmpty else { continue }
+      let label = labels[account, default: configuration.displayName]
       sections.append(
         IntentItemSection(
-          LocalizedStringResource(stringLiteral: configuration.displayName),
-          items: found.map { DropboxItemEntity($0, in: configuration) }
+          LocalizedStringResource(stringLiteral: label),
+          items: found.map { DropboxItemEntity($0, in: account, labeled: label) }
         )
       )
     }
@@ -47,14 +51,13 @@ public struct DropboxItemQuery: EntityStringQuery {
   public func entities(for identifiers: [DropboxItemID]) async throws -> [DropboxItemEntity] {
     var found: [DropboxItemEntity] = []
     for (account, identities) in Dictionary(grouping: identifiers, by: \.account) {
-      guard let configuration = try? await SharedAccountService.shared.configuration(for: account)
-      else {
+      guard let label = try? await SharedAccountService.shared.label(of: account) else {
         continue
       }
       for identity in identities {
         let record = try await SharedAccountService.shared.indexedItem(identity.item, in: account)
         guard let record else { continue }
-        found.append(DropboxItemEntity(record, in: configuration))
+        found.append(DropboxItemEntity(record, in: account, labeled: label))
       }
     }
     return found

@@ -323,7 +323,7 @@ private struct ZephyrCommands: Commands {
         Button {
           Task { await model.revealInFinder(account.accountID) }
         } label: {
-          Text("Open “\(account.displayName)” in Finder", bundle: #bundle)
+          Text("Open “\(model.label(of: account))” in Finder", bundle: #bundle)
         }
       }
       .disabled(model.accounts.isEmpty)

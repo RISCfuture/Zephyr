@@ -192,17 +192,19 @@ public actor AccountSession {
    The namespace comes from `users/get_current_account` rather than from the
    rejection, because only the account record also says whether the new root
    is a team space and where the member's home folder sits inside it. The
-   result is written back through the registry, so the next process to open
-   the account starts with the right root.
+   result is written back through the registry, with the account's current
+   name, email address, and team, so the next process to open the account
+   starts with the right root and every surface names it as Dropbox does.
 
    - Returns: Whether the root moved, and so whether a call Dropbox refused
      is now worth repeating.
    */
   @discardableResult
   public func refreshPathRoot() async throws -> Bool {
-    let root = try await baseClient.currentAccount().rootInfo
+    let account = try await baseClient.currentAccount()
     let previous = configuration.rootNamespaceID
-    await adopt(try await registry.updateRoot(root, for: accountID))
+    await adopt(try await registry.refresh(from: account))
+    let root = account.rootInfo
     guard root.rootNamespaceID != previous else { return false }
     ZephyrLog.engine.warning(
       """

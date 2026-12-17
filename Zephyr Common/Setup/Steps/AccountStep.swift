@@ -40,11 +40,12 @@ private struct LinkedAccountsView: View {
   let accounts: [AccountConfiguration]
 
   var body: some View {
+    let labels = accounts.labels()
     VStack(alignment: .leading, spacing: SetupMetrics.betweenRows) {
       ForEach(accounts, id: \.accountID) { account in
         Label {
           VStack(alignment: .leading, spacing: Metrics.tight) {
-            Text(account.displayName)
+            Text(labels[account.accountID, default: account.displayName])
             Text(account.email)
               .font(.caption)
               .foregroundStyle(.secondary)

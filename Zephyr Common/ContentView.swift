@@ -164,12 +164,15 @@ private struct AccountList: View {
   @State private var selection: Set<AccountIdentifier> = []
   @State private var accountPendingUnlink: AccountConfiguration?
   @State private var accountPendingRebuild: AccountConfiguration?
+  @State private var accountPendingRename: AccountConfiguration?
+  @State private var labelDraft = ""
 
   var body: some View {
     List(selection: $selection) {
       ForEach(accounts, id: \.accountID) { account in
         AccountRow(
           account: account,
+          label: model.label(of: account),
           status: model.accountStatuses[account.accountID],
           activity: model.activity(for: account.accountID)
         )
@@ -184,6 +187,7 @@ private struct AccountList: View {
         accounts: accounts,
         identifiers: identifiers,
         reveal: reveal,
+        rename: requestRename,
         accountPendingRebuild: $accountPendingRebuild,
         accountPendingUnlink: $accountPendingUnlink
       )
@@ -192,7 +196,7 @@ private struct AccountList: View {
     }
     .onDeleteCommand { requestUnlink(of: selection) }
     .confirmationDialog(
-      Text("Unlink “\(accountPendingUnlink?.displayName ?? "")”?", bundle: #bundle),
+      Text("Unlink “\(accountPendingUnlink.map(model.label(of:)) ?? "")”?", bundle: #bundle),
       isPresented: isConfirmingUnlink,
       presenting: accountPendingUnlink
     ) { account in
@@ -208,7 +212,7 @@ private struct AccountList: View {
     }
     .confirmationDialog(
       Text(
-        "Rebuild the index for “\(accountPendingRebuild?.displayName ?? "")”?",
+        "Rebuild the index for “\(accountPendingRebuild.map(model.label(of:)) ?? "")”?",
         bundle: #bundle
       ),
       isPresented: isConfirmingRebuild,
@@ -224,6 +228,42 @@ private struct AccountList: View {
         bundle: #bundle
       )
     }
+    .alert(
+      Text("Rename “\(accountPendingRename.map(model.label(of:)) ?? "")”", bundle: #bundle),
+      isPresented: isRenaming,
+      presenting: accountPendingRename
+    ) { account in
+      TextField(
+        LocalizedStringResource("Name", bundle: #bundle),
+        text: $labelDraft,
+        prompt: Text(account.displayName)
+      )
+      .accessibilityIdentifier("accountLabelField")
+      Button(LocalizedStringResource("Rename", bundle: #bundle)) {
+        rename(account.accountID, to: labelDraft)
+      }
+      .keyboardShortcut(.defaultAction)
+      .accessibilityIdentifier("confirmRenameButton")
+      if account.customLabel != nil {
+        Button(LocalizedStringResource("Use Default Name", bundle: #bundle)) {
+          rename(account.accountID, to: nil)
+        }
+        .accessibilityIdentifier("restoreDefaultLabelButton")
+      }
+      Button(LocalizedStringResource("Cancel", bundle: #bundle), role: .cancel) {}
+    } message: { account in
+      Text(
+        "Zephyr shows this name for \(account.email) in its windows and the menu bar, and in Finder’s sidebar when more than one account is linked. Nothing changes on Dropbox.",
+        bundle: #bundle
+      )
+    }
+  }
+
+  private var isRenaming: Binding<Bool> {
+    Binding(
+      get: { accountPendingRename != nil },
+      set: { if !$0 { accountPendingRename = nil } }
+    )
   }
 
   private var isConfirmingUnlink: Binding<Bool> {
@@ -238,6 +278,15 @@ private struct AccountList: View {
       get: { accountPendingRebuild != nil },
       set: { if !$0 { accountPendingRebuild = nil } }
     )
+  }
+
+  private func requestRename(of account: AccountConfiguration) {
+    labelDraft = model.label(of: account)
+    accountPendingRename = account
+  }
+
+  private func rename(_ account: AccountIdentifier, to label: String?) {
+    Task { await model.rename(account, to: label) }
   }
 
   private func reveal(_ identifiers: Set<AccountIdentifier>) {
@@ -258,6 +307,7 @@ private struct AccountContextMenu: View {
   let accounts: [AccountConfiguration]
   let identifiers: Set<AccountIdentifier>
   let reveal: (Set<AccountIdentifier>) -> Void
+  let rename: (AccountConfiguration) -> Void
 
   @Binding var accountPendingRebuild: AccountConfiguration?
   @Binding var accountPendingUnlink: AccountConfiguration?
@@ -265,6 +315,8 @@ private struct AccountContextMenu: View {
   var body: some View {
     if let account = selectedAccount {
       Button(LocalizedStringResource("Open in Finder", bundle: #bundle)) { reveal(identifiers) }
+      Button(LocalizedStringResource("Rename…", bundle: #bundle)) { rename(account) }
+        .accessibilityIdentifier("renameButton-\(account.accountID.rawValue)")
       Button(LocalizedStringResource("Copy Email Address", bundle: #bundle)) {
         copy(account.email)
       }
@@ -296,6 +348,7 @@ private struct AccountRow: View {
   private static let markSize: CGFloat = 19
 
   let account: AccountConfiguration
+  let label: String
   let status: AppModel.AccountStatus?
   let activity: SyncActivity
 
@@ -304,7 +357,7 @@ private struct AccountRow: View {
       ZephyrMark(activity, size: Self.markSize)
         .help(activity.summary)
       VStack(alignment: .leading, spacing: Metrics.tight) {
-        Text(account.displayName)
+        Text(label)
           .accessibilityIdentifier("accountName-\(account.accountID.rawValue)")
         Text(account.email)
           .font(.caption)
@@ -510,7 +563,7 @@ struct SyncIssuesView: View {
       } else {
         List {
           ForEach(model.accountsWithIssues, id: \.account.accountID) { account, status in
-            Section(account.displayName) {
+            Section(model.label(of: account)) {
               if let failure = status.accountFailure {
                 AccountFailureRow(failure: failure)
               }
@@ -612,6 +665,7 @@ private struct AccountFailureRow: View {
     VStack(alignment: .leading) {
       AccountRow(
         account: PreviewHelper.sampleAccounts[0],
+        label: PreviewHelper.sampleAccounts[0].displayName,
         status: AppModel.AccountStatus(
           files: 6754,
           folders: 593,
@@ -621,6 +675,7 @@ private struct AccountFailureRow: View {
       )
       AccountRow(
         account: PreviewHelper.sampleAccounts[1],
+        label: PreviewHelper.sampleAccounts[1].displayName,
         status: AppModel.AccountStatus(
           files: 1204,
           folders: 88,
@@ -634,6 +689,7 @@ private struct AccountFailureRow: View {
       )
       AccountRow(
         account: PreviewHelper.sampleAccounts[0],
+        label: PreviewHelper.sampleAccounts[0].displayName,
         status: AppModel.AccountStatus(
           files: 6754,
           folders: 593,
