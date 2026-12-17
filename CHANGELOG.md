@@ -4,7 +4,7 @@ Release notes for Zephyr. The version headings are what
 `Scripts/release-notes.sh` reads, and what the Release workflow attaches to a
 GitHub release — so a heading is `## <version>`, matching the tag exactly.
 
-## Unreleased
+## 2.1
 
 ### Added
 
@@ -23,6 +23,74 @@ GitHub release — so a heading is `## <version>`, matching the tag exactly.
 - With more than one account linked, the Finder sidebar no longer says
   “Zephyr” twice in each account’s row, so the part that tells the accounts
   apart is no longer cut off.
+
+## 2.1 de-DE
+
+### Neu
+
+- Gib einem Konto einen eigenen Namen: Klicke im Fenster „Konten“ bei
+  gedrückter Taste „ctrl“ auf das Konto und wähle „Umbenennen …“. Der neue Name
+  erscheint in Zephyr, in der Menüleiste und in den Kurzbefehlen sowie in der
+  Seitenleiste des Finders, sobald mehr als ein Konto verknüpft ist.
+
+### Behoben
+
+- In einer sehr großen Dropbox erreichen Änderungen den Finder jetzt in
+  Sekunden statt in Minuten, ebenso das dauerhafte Laden eines Ordners.
+- Dropbox erlaubt jetzt, sich mit einer E-Mail-Adresse bei mehreren Konten
+  anzumelden, etwa bei einer privaten Dropbox und der eines Teams. Zephyr kann
+  sie alle verknüpfen: Jedes bekommt einen eigenen Platz in der Seitenleiste
+  des Finders, und Konten mit gleichem Namen werden mit ihrem Team oder als
+  „Privat“ gekennzeichnet, damit du sie unterscheiden kannst.
+- Sind mehrere Konten verknüpft, steht in der Seitenleiste des Finders nicht
+  mehr zweimal „Zephyr“ in jeder Zeile, sodass der Teil, der die Konten
+  unterscheidet, nicht mehr abgeschnitten wird.
+
+## 2.1 fr-FR
+
+### Nouveautés
+
+- Donnez à un compte le nom de votre choix : dans la fenêtre Comptes, cliquez
+  sur le compte tout en maintenant la touche Contrôle enfoncée, puis
+  choisissez Renommer…. Le nouveau nom apparaît dans Zephyr, dans la barre des
+  menus et dans Raccourcis, ainsi que dans la barre latérale du Finder dès que
+  plusieurs comptes sont associés.
+
+### Corrections
+
+- Dans un très gros Dropbox, les modifications parviennent désormais au Finder
+  en quelques secondes au lieu de plusieurs minutes, tout comme le maintien
+  d’un dossier téléchargé.
+- Dropbox permet désormais à une même adresse e-mail de se connecter à
+  plusieurs comptes, par exemple un Dropbox personnel et celui d’une équipe.
+  Zephyr peut tous les associer : chacun a sa place dans la barre latérale du
+  Finder, et les comptes qui portent le même nom sont signalés par leur équipe,
+  ou comme Personnel, pour que vous puissiez les distinguer.
+- Lorsque plusieurs comptes sont associés, la barre latérale du Finder
+  n’affiche plus « Zephyr » deux fois sur la ligne de chaque compte : la partie
+  qui distingue les comptes n’est plus tronquée.
+
+## 2.1 es-ES
+
+### Novedades
+
+- Ponle a una cuenta el nombre que quieras: en la ventana Cuentas, haz clic en
+  la cuenta con la tecla Control pulsada y elige Renombrar…. El nuevo nombre
+  aparece en Zephyr, en la barra de menús y en Atajos, y en la barra lateral
+  del Finder cuando hay más de una cuenta vinculada.
+
+### Correcciones
+
+- En un Dropbox muy grande, los cambios llegan ahora al Finder en segundos en
+  lugar de minutos, y lo mismo ocurre al mantener descargada una carpeta.
+- Dropbox permite ahora que una misma dirección de correo inicie sesión en
+  varias cuentas, como un Dropbox personal y el de un equipo. Zephyr puede
+  vincularlas todas: cada una tiene su propio lugar en la barra lateral del
+  Finder, y las cuentas que comparten nombre se distinguen por su equipo, o
+  como Personal.
+- Con más de una cuenta vinculada, la barra lateral del Finder ya no muestra
+  «Zephyr» dos veces en la fila de cada cuenta, así que la parte que distingue
+  las cuentas ya no queda cortada.
 
 ## 2.0.2
 
