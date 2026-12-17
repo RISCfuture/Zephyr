@@ -13,8 +13,8 @@
 <figure class="topicIcon"><img src="../help-icon.png" alt="" height="30" width="30"></figure>
 <h1>Install the zephyr command-line tool</h1>
 <p>The downloadable version of Zephyr carries a command-line tool. It reads the same accounts and
-the same index the app does, so it can list a folder nothing has ever downloaded without touching
-the network.</p>
+the same index the app does, so <code>find</code>, <code>status</code>, and Tab completion can answer
+about a folder nothing has ever downloaded without touching the network.</p>
 
 <div class="Task">
 <h2 class="Name">Install it</h2>
@@ -57,7 +57,8 @@ itself.</p>
   <li><p>Switch back to Terminal, paste the code after
       <em>Enter the authorization code shown by Dropbox:</em>, and press Return.</p></li>
 </ol>
-<p><code>zephyr auth list</code> shows which accounts the tool can authenticate as.</p>
+<p><code>zephyr auth list</code> shows every linked account by name, email address, and Dropbox
+ID, and whether the tool can authenticate as it.</p>
 </div>
 </div>
 
@@ -77,7 +78,8 @@ lists what you have taken out of syncing; <code>keep-downloaded</code> lists wha
 pinned to this Mac; <code>notify</code> snoozes notifications; and <code>rebuild-index</code>
 starts an account&#8217;s index over. <code>log</code> reads Zephyr&#8217;s recent log, and
 <code>gui</code> opens the app.</p>
-<p>Commands act on the only linked account unless you pass <code>--account</code>.
+<p>Commands act on the only linked account unless you pass <code>--account</code> with the Dropbox
+ID <code>zephyr auth list</code> shows &#8212; not the account&#8217;s name.
 <code>bandwidth-limit</code>, <code>notify</code>, <code>log</code>, and <code>gui</code> take no
 <code>--account</code> at all, because none of them belongs to one account. Thirteen commands
 also take <code>--json</code>.</p>

@@ -92,8 +92,9 @@ et exécutez-la : elle indique le nouvel emplacement et remplace l’ancien lie
 <div class="TaskBody">
 <p><code>zephyr</code> conserve ses identifiants séparément de l’app ; un compte associé par l’app est
 donc un compte que l’outil peut lister, mais au nom duquel il ne peut pas agir. Exécutez une fois
-<code>zephyr auth link</code> pour l’outil. Le code de sortie 69 signifie qu’aucun compte n’est
-associé, ce qui permet à un script de faire la différence avec un véritable échec.</p>
+<code>zephyr auth link</code> pour l’outil. Le code de sortie 69 signifie que l’outil ne détient aucun identifiant pour le compte, que aucun
+compte ne soit associé ou que vous en ayez désigné un que seule l’app a associé, ce qui permet à un
+script de faire la différence avec un véritable échec.</p>
 </div>
 </div>
 

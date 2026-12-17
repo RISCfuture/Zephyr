@@ -52,9 +52,11 @@ manual rebuild when Dropbox resets a delta cursor, and Zephyr rebuilds automatic
 
 ### Your Dropbox in Finder
 
-- **One sidebar location per account**, labelled `Zephyr (your@email.address)` and
-  opening onto a folder named **Dropbox**. Nothing is mirrored: a terabyte account costs
-  no local space until something is opened.
+- **One sidebar location per account**, labelled **Zephyr**, or
+  `Zephyr - your@email.address` once more than one account is linked, and opening onto
+  a folder named **Dropbox**. Nothing is mirrored: a terabyte account costs no local
+  space until something is opened. Accounts that share an email address add
+  their team, or *Personal*, to the label; an account you rename takes your name for it.
 - **Files download when you open them.** Opening, Quick Look, an Open dialog, a copy,
   and a drag are ordinary filesystem operations macOS turns into a fetch.
 - **Thumbnails without downloading.** Finder shows real image previews for jpg, png,
@@ -101,8 +103,9 @@ manual rebuild when Dropbox resets a delta cursor, and Zephyr rebuilds automatic
   System Settings, notification authorization, and the login item — and saying which of
   the three macOS is withholding.
 - **Linking happens on Dropbox's own authorization page**, in a system web session: the
-  password never reaches Zephyr. Link any number of accounts; each gets its own Finder
-  location and its own index.
+  password never reaches Zephyr. Link any number of accounts, including several under
+  one email address; each gets its own Finder location and its own index, and
+  **Rename…** in the Accounts window gives one a name of your own.
 - **A Sync Issues window** listing what failed and why, per account, with a route to the
   file.
 - **Notifications at four levels** — all file changes, sync issues, errors only, or none
@@ -133,7 +136,7 @@ manual rebuild when Dropbox resets a delta cursor, and Zephyr rebuilds automatic
 - **Six Shortcuts actions** in both editions: pause or resume syncing, snooze
   notifications, get sync status, upload a file, get a share link, and restore a file to
   an earlier revision. Three of them are offered in Spotlight and to Siri with no setup.
-- **A 22-command `zephyr` tool** in the downloadable edition — see [Command-Line
+- **A 23-command `zephyr` tool** in the downloadable edition — see [Command-Line
   Tool](#command-line-tool).
 
 ## Installing
@@ -437,7 +440,7 @@ account shares what the first two set.
 | Command | |
 | --- | --- |
 | `zephyr auth link` | Link a Dropbox account via OAuth. |
-| `zephyr auth list` | List linked accounts, whether the CLI can authenticate as each, and any stored token that belongs to no linked account. |
+| `zephyr auth list` | List linked accounts by name, email address, and Dropbox ID, whether the CLI can authenticate as each, and any stored token that belongs to no linked account. |
 | `zephyr auth status` | Show the linked account and its usage. |
 | `zephyr auth unlink` | Unlink an account, revoking Zephyr's access. |
 | `zephyr ls` | List a Dropbox folder. |
@@ -455,6 +458,7 @@ account shares what the first two set.
 | `zephyr filestatus` | Say whether one item is synced, failing, excluded, or unknown. |
 | `zephyr find` | Find items by name, kind, size, or age, from the index alone. |
 | `zephyr ignored` | Inspect the items excluded from syncing. |
+| `zephyr keep-downloaded` | Inspect the items kept downloaded on this Mac. |
 | `zephyr history` | Show recently synced changes. |
 | `zephyr rebuild-index` | Drop and rebuild the sync index from the current remote state. |
 | `zephyr watch` | Mirror the change feed into the sync index, printing changes live. A diagnostic: it advances the delta cursor the extension owns, so it is not a way to keep an account in sync. |
@@ -462,12 +466,13 @@ account shares what the first two set.
 | `zephyr log show` | Read Zephyr's messages from the unified log. |
 | `zephyr gui` | Open the Zephyr app. |
 
-Twelve of them take `--json` for machine-readable output: `auth list`, `auth status`,
+Thirteen of them take `--json` for machine-readable output: `auth list`, `auth status`,
 `ls`, `revs`, `sharelink create`, `sharelink list`, `status`, `filestatus`, `find`,
-`ignored list`, `history`, and `log show`.
+`ignored list`, `keep-downloaded list`, `history`, and `log show`.
 
-`zephyr` exits 69 (`EX_UNAVAILABLE`) when no account is linked, so scripts can tell that
-apart from a real failure.
+`--account` takes the Dropbox ID `zephyr auth list` prints, not the account's name.
+`zephyr` exits 69 (`EX_UNAVAILABLE`) when it holds no credentials for the account, so
+scripts can tell that apart from a real failure.
 
 ### Shell completion
 

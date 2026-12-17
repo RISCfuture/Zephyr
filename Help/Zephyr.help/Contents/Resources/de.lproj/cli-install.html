@@ -41,7 +41,7 @@ tun.</p>
 <ul>
   <li><p><em>Es wird ein Passwort abgefragt.</em> Gib dein Anmeldepasswort ein &#8212; beim Tippen
       erscheint nichts, das ist normal &#8212; und drücke die Eingabetaste.</p></li>
-  <li><p><em>Dein Account muss ein Administrator sein.</em> Ein Standard-Account darf dort nichts
+  <li><p><em>Dein Konto muss ein Administrator sein.</em> Ein Standardkonto darf dort nichts
       schreiben. Prüfe das in Systemeinstellungen &gt; Benutzer:innen &amp; Gruppen oder frage die
       Person, die den Mac verwaltet.</p></li>
 </ul>
@@ -88,10 +88,11 @@ Einstellungen von Zephyr und führe ihn aus: Er nennt den neuen Ort und ersetzt 
 <div class="Task">
 <h2 class="Name">Wenn sich das Programm nicht authentifizieren kann</h2>
 <div class="TaskBody">
-<p><code>zephyr</code> verwaltet seine Zugangsdaten getrennt von der App. Ein Account, den die App
+<p><code>zephyr</code> verwaltet seine Zugangsdaten getrennt von der App. Ein Konto, das die App
 verknüpft hat, kann vom Programm daher aufgelistet, aber nicht verwendet werden. Führe einmal
-<code>zephyr auth link</code> für das Programm aus. Der Exit-Code&nbsp;69 bedeutet, dass überhaupt
-kein Account verknüpft ist. So kann ein Skript das von einem echten Fehler unterscheiden.</p>
+<code>zephyr auth link</code> für das Programm aus. Der Exit-Code&nbsp;69 bedeutet, dass das Programm
+keine Zugangsdaten für das Konto hat, sei es, dass keines verknüpft ist oder dass du eines genannt
+hast, das nur die App verknüpft hat. So kann ein Skript das von einem echten Fehler unterscheiden.</p>
 </div>
 </div>
 

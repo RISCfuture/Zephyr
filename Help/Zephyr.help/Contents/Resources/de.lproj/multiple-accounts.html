@@ -3,7 +3,7 @@
 <meta charset="UTF-8">
 <title>Mehr als ein Dropbox-Konto verwenden</title>
 <meta name="description" content="Verknüpfe mehrere Dropbox-Konten und unterscheide sie im Finder und in Zephyr.">
-<meta name="keywords" content="mehrere Konten, zweites Konto, geschäftlich, privat, mehrere, mehr als eins, wechseln, Dropbox-Konto">
+<meta name="keywords" content="mehrere Konten, zweites Konto, geschäftlich, privat, mehrere, mehr als eins, wechseln, Dropbox-Konto, umbenennen, Name">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="anchors">
 <link media="all" href="zephyr-help.css" type="text/css" rel="stylesheet">
@@ -20,7 +20,9 @@ Platz in der Seitenleiste des Finders und seinen eigenen Index.</p>
 <div class="TaskBody">
 <p>Ein zweites Konto verknüpfst du genau wie das erste – siehe
 <a href="link-account.html#link-account" class="xRef AppleTopic">Dein Dropbox-Konto verknüpfen</a>. Du
-meldest dich für jedes Konto einmal in deinem Browser bei Dropbox an.</p>
+meldest dich für jedes Konto einmal in deinem Browser bei Dropbox an. Mit einer E-Mail-Adresse
+kannst du dich bei mehreren Dropbox-Konten anmelden, etwa bei einer privaten Dropbox und der
+eines Teams; verknüpfe jedes davon auf diese Weise.</p>
 <p>Schalte Zephyr nach dem Verknüpfen für das neue Konto unter „Dateianbieter“ ein, falls macOS
 danach fragt; siehe
 <a href="enable-finder.html#enable-finder" class="xRef AppleTopic">Zephyr im Finder einschalten</a>.</p>
@@ -31,9 +33,10 @@ danach fragt; siehe
 <h2 class="Name">Die Konten unterscheiden</h2>
 <div class="TaskBody">
 <ul>
-  <li><p><em>Im Finder:</em> Jedes Konto erscheint in der Seitenleiste als <em>Zephyr</em>,
-      gefolgt von der E-Mail-Adresse des Kontos, sodass die Adresse zwei Konten voneinander
-      unterscheidet.</p></li>
+  <li><p><em>Im Finder:</em> Jedes Konto erscheint in der Seitenleiste als <em>Zephyr -</em>
+      gefolgt von der E-Mail-Adresse des Kontos. Konten mit derselben Adresse ergänzen dahinter
+      ihr Team oder <em>Privat</em>; ein Konto, das du umbenannt hast, zeigt den Namen, den du
+      ihm gegeben hast.</p></li>
   <li><p><em>In der Menüleiste:</em> Der Bereich listet jedes Konto mit eigener Statuszeile und
       eigenen Zahlen auf. Ein Klick auf ein Konto öffnet es im Finder.</p></li>
   <li><p><em>In den Einstellungen:</em> „Nicht synchronisiert“ gilt pro Konto und nennt bei mehr
@@ -49,11 +52,31 @@ im Bereich gemeldet statt unter jedem Konto.</p>
 </div>
 
 <div class="Task">
+<h2 class="Name">Ein Konto umbenennen</h2>
+<div class="TaskBody">
+<p>Zephyr benennt ein Konto nach seinem Inhaber und ergänzt das Team oder <em>Privat</em>, wenn
+zwei Konten sonst gleich aussähen. Du kannst einem Konto stattdessen einen eigenen Namen geben.</p>
+<ol>
+  <li><p>Klicke in der Menüleiste auf Zephyr und dann auf Konten verwalten &#8230;</p></li>
+  <li><p>Klicke bei gedrückter Taste „ctrl“ auf das Konto und wähle dann Umbenennen &#8230;</p></li>
+  <li><p>Gib einen Namen ein und klicke dann auf Umbenennen.</p></li>
+</ol>
+<p>Der neue Name erscheint im Zephyr-Fenster, in der Menüleiste, im Widget, in den Kurzbefehlen
+und im Programm <code>zephyr</code> sowie in der Seitenleiste des Finders, wenn mehr als ein Konto
+verknüpft ist. Um zu dem Namen zurückzukehren, den Zephyr gewählt hat, wähle erneut
+Umbenennen &#8230; und klicke auf Standardnamen verwenden.</p>
+<div class="Alert"><p class="Note"><em>Hinweis: </em>Das Umbenennen ändert nur, was Zephyr auf
+diesem Mac anzeigt. Dein Konto bei Dropbox behält seinen Namen.</p></div>
+</div>
+</div>
+
+<div class="Task">
 <h2 class="Name">Mit dem Befehlszeilenprogramm arbeiten</h2>
 <div class="TaskBody">
 <p><code>zephyr</code> wirkt auf das einzige verknüpfte Konto, sofern du nicht <code>--account</code>
 angibst; sind mehrere verknüpft, solltest du also eines nennen. <code>zephyr auth list</code> zeigt
-die Kennungen, die du verwenden kannst, und die Shell-Vervollständigung bietet sie an.</p>
+Name, E-Mail-Adresse und die zu verwendende Kennung jedes Kontos, und die Shell-Vervollständigung
+bietet sie an.</p>
 </div>
 </div>
 

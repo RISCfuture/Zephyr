@@ -3,7 +3,7 @@
 <meta charset="UTF-8">
 <title>Use more than one Dropbox account</title>
 <meta name="description" content="Link several Dropbox accounts and tell them apart in Finder and in Zephyr.">
-<meta name="keywords" content="multiple accounts, second account, work, personal, several, more than one, switch">
+<meta name="keywords" content="multiple accounts, second account, work, personal, several, more than one, switch, rename, name">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="anchors">
 <link media="all" href="zephyr-help.css" type="text/css" rel="stylesheet">
@@ -20,7 +20,8 @@ sidebar and its own index.</p>
 <div class="TaskBody">
 <p>Linking a second account works exactly like the first &#8212; see
 <a href="link-account.html#link-account" class="xRef AppleTopic">Link your Dropbox account</a>. You
-sign in to Dropbox in your browser once per account.</p>
+sign in to Dropbox in your browser once per account. One email address can sign in to several
+Dropbox accounts, such as a personal Dropbox and a team&#8217;s; link each of them this way.</p>
 <p>After linking, switch Zephyr on for the new account under
 File Providers if macOS asks; see
 <a href="enable-finder.html#enable-finder" class="xRef AppleTopic">Turn on Zephyr in Finder</a>.</p>
@@ -31,8 +32,9 @@ File Providers if macOS asks; see
 <h2 class="Name">Telling them apart</h2>
 <div class="TaskBody">
 <ul>
-  <li><p><em>In Finder:</em> each account appears in the sidebar as <em>Zephyr</em> followed by
-      that account&#8217;s email address, so the address is what tells two of them apart.</p></li>
+  <li><p><em>In Finder:</em> each account appears in the sidebar as <em>Zephyr -</em> followed by
+      that account&#8217;s email address. Accounts that share an address add their team, or
+      <em>Personal</em>, after it; an account you&#8217;ve renamed shows the name you gave it.</p></li>
   <li><p><em>In the menu bar:</em> the panel lists every account with its own status line and
       counts. Clicking one opens that account in Finder.</p></li>
   <li><p><em>In settings:</em> Not Syncing is per-account, and names each account above its own
@@ -47,11 +49,28 @@ each account.</p>
 </div>
 
 <div class="Task">
+<h2 class="Name">Rename an account</h2>
+<div class="TaskBody">
+<p>Zephyr names an account after its owner, and adds the team, or <em>Personal</em>, when two
+accounts would otherwise read the same. You can give one a name of your own instead.</p>
+<ol>
+  <li><p>Click Zephyr in the menu bar, then click Manage Accounts&#8230;</p></li>
+  <li><p>Control-click the account, then choose Rename&#8230;</p></li>
+  <li><p>Type a name, then click Rename.</p></li>
+</ol>
+<p>The new name appears in the Zephyr window, the menu bar, the widget, Shortcuts, and the
+<code>zephyr</code> tool, and in the Finder sidebar when more than one account is linked. To go back to the name Zephyr chose, choose Rename&#8230; again and click Use Default Name.</p>
+<div class="Alert"><p class="Note"><em>Note: </em>Renaming changes only what Zephyr shows on
+this Mac. Your account on Dropbox keeps its name.</p></div>
+</div>
+</div>
+
+<div class="Task">
 <h2 class="Name">Working with the command-line tool</h2>
 <div class="TaskBody">
 <p><code>zephyr</code> acts on the only linked account unless you pass <code>--account</code>, so
-with several linked you&#8217;ll want to name one. <code>zephyr auth list</code> shows the
-identifiers to use, and shell completion offers them.</p>
+with several linked you&#8217;ll want to name one. <code>zephyr auth list</code> shows each
+account&#8217;s name, email address, and the identifier to use, and shell completion offers them.</p>
 </div>
 </div>
 

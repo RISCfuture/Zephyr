@@ -13,8 +13,8 @@
 <figure class="topicIcon"><img src="../help-icon.png" alt="" height="30" width="30"></figure>
 <h1>Instalar la herramienta de línea de comandos zephyr</h1>
 <p>La versión descargable de Zephyr incluye una herramienta de línea de comandos. Lee las mismas
-cuentas y el mismo índice que la app, así que puede listar una carpeta que nunca se ha descargado
-sin tocar la red.</p>
+cuentas y el mismo índice que la app, así que <code>find</code>, <code>status</code> y el autocompletado con Tab pueden responder sobre
+una carpeta que nunca se ha descargado sin tocar la red.</p>
 
 <div class="Task">
 <h2 class="Name">Instalarla</h2>
@@ -58,7 +58,8 @@ vinculado ella misma.</p>
   <li><p>Vuelve a Terminal, pega el código después de
       <em>Enter the authorization code shown by Dropbox:</em> y pulsa Retorno.</p></li>
 </ol>
-<p><code>zephyr auth list</code> muestra con qué cuentas puede autenticarse la herramienta.</p>
+<p><code>zephyr auth list</code> muestra cada cuenta vinculada con su nombre, su correo electrónico y su ID de Dropbox, y si la
+herramienta puede autenticarse como ella.</p>
 </div>
 </div>
 
@@ -78,7 +79,8 @@ medido; <code>ignored</code> lista lo que has excluido de la sincronización;
 <code>keep-downloaded</code> lista lo que has fijado en este Mac; <code>notify</code> silencia las
 notificaciones; y <code>rebuild-index</code> reinicia el índice de una cuenta. <code>log</code> lee
 el registro reciente de Zephyr y <code>gui</code> abre la app.</p>
-<p>Los comandos actúan sobre la única cuenta vinculada, salvo que indiques <code>--account</code>.
+<p>Los comandos actúan sobre la única cuenta vinculada, salvo que indiques <code>--account</code> con el ID de Dropbox
+que muestra <code>zephyr auth list</code>, no con el nombre de la cuenta.
 <code>bandwidth-limit</code>, <code>notify</code>, <code>log</code> y <code>gui</code> no admiten
 <code>--account</code> en absoluto, porque ninguno pertenece a una sola cuenta. Trece comandos
 admiten también <code>--json</code>.</p>

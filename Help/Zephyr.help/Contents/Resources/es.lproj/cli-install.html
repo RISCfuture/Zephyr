@@ -90,8 +90,9 @@ indica la nueva ubicación y sustituye el enlace anterior.</p></div>
 <p><code>zephyr</code> guarda sus credenciales aparte de las de la app, así que una cuenta que la
 app ha vinculado es una que la herramienta puede listar, pero no usar para actuar. Ejecuta
 <code>zephyr auth link</code> una vez para la herramienta. El código de salida&nbsp;69 significa
-que no hay ninguna cuenta vinculada, y así es como un script puede distinguirlo de un fallo
-real.</p>
+que la herramienta no tiene credenciales para la cuenta, ya sea porque no hay ninguna vinculada o
+porque has indicado una que solo ha vinculado la app, y así es como un script puede distinguirlo de
+un fallo real.</p>
 </div>
 </div>
 

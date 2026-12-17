@@ -13,8 +13,8 @@
 <figure class="topicIcon"><img src="../help-icon.png" alt="" height="30" width="30"></figure>
 <h1>Installer l’outil en ligne de commande zephyr</h1>
 <p>La version téléchargeable de Zephyr inclut un outil en ligne de commande. Il lit les mêmes comptes
-et le même index que l’app ; il peut donc lister un dossier dont rien n’a jamais été téléchargé, sans
-toucher au réseau.</p>
+et le même index que l’app ; <code>find</code>, <code>status</code> et la complétion avec Tab peuvent donc renseigner sur un
+dossier dont rien n’a jamais été téléchargé, sans toucher au réseau.</p>
 
 <div class="Task">
 <h2 class="Name">L’installer</h2>
@@ -59,7 +59,8 @@ pas associé lui-même.</p>
   <li><p>Revenez au Terminal, collez le code après
       <em>Enter the authorization code shown by Dropbox:</em>, puis appuyez sur Retour.</p></li>
 </ol>
-<p><code>zephyr auth list</code> indique avec quels comptes l’outil peut s’authentifier.</p>
+<p><code>zephyr auth list</code> indique chaque compte associé par son nom, son adresse e-mail et son
+identifiant Dropbox, ainsi que si l’outil peut s’authentifier à son nom.</p>
 </div>
 </div>
 
@@ -79,7 +80,8 @@ réseaux facturés à l’usage ; <code>ignored</code> liste ce que vous avez e
 <code>keep-downloaded</code> liste ce que vous avez conservé sur ce Mac ; <code>notify</code> masque
 les notifications ; et <code>rebuild-index</code> reconstruit l’index d’un compte. <code>log</code>
 lit le journal récent de Zephyr, et <code>gui</code> ouvre l’app.</p>
-<p>Les commandes agissent sur l’unique compte associé, sauf si vous passez <code>--account</code>.
+<p>Les commandes agissent sur l’unique compte associé, sauf si vous passez <code>--account</code> avec
+l’identifiant Dropbox qu’indique <code>zephyr auth list</code> &#8212; et non le nom du compte.
 <code>bandwidth-limit</code>, <code>notify</code>, <code>log</code> et <code>gui</code> n’acceptent pas
 du tout <code>--account</code>, car aucune ne dépend d’un compte en particulier. Treize commandes
 acceptent aussi <code>--json</code>.</p>

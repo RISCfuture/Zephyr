@@ -13,8 +13,9 @@
 <figure class="topicIcon"><img src="../help-icon.png" alt="" height="30" width="30"></figure>
 <h1>Das Befehlszeilenprogramm „zephyr“ installieren</h1>
 <p>Die herunterladbare Version von Zephyr enthält ein Befehlszeilenprogramm. Es liest dieselben Konten
-und denselben Index wie die App und kann daher einen Ordner auflisten, aus dem noch nie etwas geladen
-wurde, ohne das Netzwerk zu verwenden.</p>
+und denselben Index wie die App, sodass <code>find</code>, <code>status</code> und die Tab-Vervollständigung
+Auskunft über einen Ordner geben können, aus dem noch nie etwas geladen wurde, ohne das Netzwerk
+zu verwenden.</p>
 
 <div class="Task">
 <h2 class="Name">Installieren</h2>
@@ -58,7 +59,8 @@ nicht selbst verknüpft hat.</p>
   <li><p>Wechsle zurück zum Terminal, füge den Code nach
       <em>Enter the authorization code shown by Dropbox:</em> ein und drücke den Zeilenschalter.</p></li>
 </ol>
-<p><code>zephyr auth list</code> zeigt, als welche Konten sich das Programm authentifizieren kann.</p>
+<p><code>zephyr auth list</code> zeigt jedes verknüpfte Konto mit Name, E-Mail-Adresse und Dropbox-ID
+und ob sich das Programm als dieses Konto authentifizieren kann.</p>
 </div>
 </div>
 
@@ -78,7 +80,8 @@ würdest: <code>bandwidth-limit</code> legt die Upload-, Download- und Limits f�
 <code>keep-downloaded</code> listet auf, was du auf diesem Mac festgehalten hast; <code>notify</code>
 schaltet Mitteilungen stumm; und <code>rebuild-index</code> erstellt den Index eines Kontos neu.
 <code>log</code> liest das aktuelle Protokoll von Zephyr, und <code>gui</code> öffnet die App.</p>
-<p>Befehle wirken auf das einzige verknüpfte Konto, sofern du nicht <code>--account</code> angibst.
+<p>Befehle wirken auf das einzige verknüpfte Konto, sofern du nicht <code>--account</code> mit der
+Dropbox-ID angibst, die <code>zephyr auth list</code> zeigt &#8212; nicht mit dem Namen des Kontos.
 <code>bandwidth-limit</code>, <code>notify</code>, <code>log</code> und <code>gui</code> kennen
 <code>--account</code> gar nicht, weil keiner davon zu einem einzelnen Konto gehört. Dreizehn Befehle
 nehmen außerdem <code>--json</code> an.</p>

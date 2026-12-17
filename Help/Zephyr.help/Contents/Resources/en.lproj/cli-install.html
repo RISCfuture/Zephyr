@@ -87,8 +87,8 @@ it: it names the new location and replaces the old link.</p></div>
 <div class="TaskBody">
 <p><code>zephyr</code> keeps its credentials separately from the app, so an account the app linked
 is one the tool can list but not act as. Run <code>zephyr auth link</code> once for the tool.
-Exit&nbsp;69 means no account is linked at all, which is how a script can tell that apart from a
-real failure.</p>
+Exit&nbsp;69 means the tool holds no credentials for the account, whether none is linked or you
+named one only the app linked, which is how a script can tell that apart from a real failure.</p>
 </div>
 </div>
 
