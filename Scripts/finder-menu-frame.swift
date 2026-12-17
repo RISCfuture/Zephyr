@@ -66,13 +66,23 @@ func frame(of element: AXUIElement) -> CGRect? {
   return CGRect(origin: origin, size: extent)
 }
 
+/// Where a menu is drawn. Finder can report an open context menu with an empty
+/// frame parked at the screen's edge while every item in it reports where it
+/// really is, so the menu is then measured as the span of its items.
+func menuFrame(of menu: AXUIElement) -> CGRect? {
+  if let bounds = frame(of: menu), !bounds.isEmpty { return bounds }
+  let itemFrames = children(of: menu).compactMap { frame(of: $0) }.filter { $0.width > 0 }
+  guard let first = itemFrames.first else { return nil }
+  return itemFrames.dropFirst().reduce(first) { $0.union($1) }
+}
+
 /// The open context menu, which is the one menu that is not the menu bar's and
 /// is tall enough to be a list of commands rather than a stub.
 func contextMenu(in application: AXUIElement) -> AXUIElement? {
   func search(_ element: AXUIElement, depth: Int) -> AXUIElement? {
     let role = attribute(element, kAXRoleAttribute) as? String ?? ""
     if role == "AXMenuBar" { return nil }
-    if role == "AXMenu", let bounds = frame(of: element), bounds.height > 100 { return element }
+    if role == "AXMenu", let bounds = menuFrame(of: element), bounds.height > 100 { return element }
     guard depth < 6 else { return nil }
     for child in children(of: element) {
       if let found = search(child, depth: depth + 1) { return found }
@@ -87,7 +97,7 @@ guard let finder = NSWorkspace.shared.runningApplications
 else { exit(1) }
 
 guard let menu = contextMenu(in: AXUIElementCreateApplication(finder.processIdentifier)),
-      let menuFrame = frame(of: menu)
+      let menuFrame = menuFrame(of: menu)
 else { exit(1) }
 
 let items = children(of: menu)
